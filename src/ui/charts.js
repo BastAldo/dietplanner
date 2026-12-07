@@ -2,6 +2,7 @@ import { getState } from '../core/state.js';
 import { formatDateWithYear } from '../utils/formatters.js';
 import { BIOMETRIC_FIELDS } from '../config/forms.js';
 import { MEAL_TYPES } from '../utils/constants.js';
+import { averageInWindow, movingAverage, recentTrend, weeksToGoal, weightSeries } from '../core/weightTrend.js';
 
 let biometricChart = null;
 let trendChart = null;
@@ -97,42 +98,40 @@ function renderBiometricSelector(selectedKey) {
     container.innerHTML = `<button class="btn-chart-type ${selectedKey === 'all' ? 'active' : ''}" data-key="all">Tutti</button>` + options;
 }
 
+// Statistiche sul peso: media degli ultimi 7 giorni e ritmo delle ultime 4 settimane (core/weightTrend.js).
 function renderSummaryStats(fullData, goalWeight) {
     const container = document.getElementById('charts-summary-stats');
-    if (fullData.length < 2) {
+    const series = weightSeries(fullData);
+    if (series.length < 2) {
         container.innerHTML = '<p>Dati insufficienti per le statistiche.</p>';
         return;
     }
-    const currentWeight = parseFloat(fullData[fullData.length - 1].weight);
-    const weightData = fullData.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.weight) }));
-    const regression = linearRegression(weightData);
-    const dailyChange = regression.m * (1000 * 60 * 60 * 24);
-    const weeklyChange = dailyChange * 7;
-
-    let weeksToGoal = 'N/A';
-    if (goalWeight && currentWeight !== goalWeight && Math.abs(weeklyChange) > 0.01) {
-        const diff = goalWeight - currentWeight;
-        if ((weeklyChange > 0 && diff > 0) || (weeklyChange < 0 && diff < 0)) {
-            weeksToGoal = Math.round(diff / weeklyChange);
-        }
-    }
-
+    const ultimo = series[series.length - 1];
+    const media7 = averageInWindow(series, ultimo.t).media;
+    const trend = recentTrend(series);
+    const settimane = trend ? weeksToGoal(media7, goalWeight, trend.kgPerWeek) : null;
+    const ritmo = trend ? `${trend.kgPerWeek > 0 ? '+' : ''}${trend.kgPerWeek.toFixed(2)} kg` : 'N/D';
+    const nota = trend ? `ultime 4 settimane, ${trend.n} pesate` : 'servono 3 pesate in 4 settimane';
     container.innerHTML = `
         <div class="stat-item">
-            <span class="stat-value">${currentWeight.toFixed(1)} kg</span>
-            <span class="stat-label">Peso Attuale</span>
+            <span class="stat-value">${ultimo.kg.toFixed(1)} kg</span>
+            <span class="stat-label">Ultima pesata</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-value">${media7.toFixed(1)} kg</span>
+            <span class="stat-label">Media 7 giorni</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-value ${trend && trend.kgPerWeek >= 0 ? 'positive' : 'negative'}">${ritmo}</span>
+            <span class="stat-label">Variazione/sett. (${nota})</span>
         </div>
         <div class="stat-item">
             <span class="stat-value">${goalWeight ? goalWeight + ' kg' : 'N/D'}</span>
             <span class="stat-label">Obiettivo</span>
         </div>
         <div class="stat-item">
-            <span class="stat-value ${weeklyChange >= 0 ? 'positive' : 'negative'}">${weeklyChange.toFixed(2)} kg</span>
-            <span class="stat-label">Variazione Media/Sett.</span>
-        </div>
-        <div class="stat-item">
-            <span class="stat-value">${weeksToGoal}</span>
-            <span class="stat-label">Settimane all'Obiettivo</span>
+            <span class="stat-value">${settimane ?? 'N/D'}</span>
+            <span class="stat-label">Settimane all'obiettivo</span>
         </div>
     `;
 }
@@ -179,24 +178,32 @@ export function renderCharts() {
         borderColor: 'rgba(149, 117, 205, 1)',
         backgroundColor: 'rgba(149, 117, 205, 0.2)',
         fill: true,
+        yAxisID: selectedField.id.includes('Percentage') ? 'yPercentage' : 'yPrimary',
       });
     }
     biometricChart = setupChart('biometrics-chart-canvas', {
         type: 'line',
         data: { datasets },
-        options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'time', time: { unit: 'day' } }, yPrimary: { position: 'left' }, yPercentage: { position: 'right', ticks: { callback: (v) => v + '%' } } } }
+        options: { responsive: true, maintainAspectRatio: false, scales: {
+          x: { type: 'time', time: { unit: 'day' } },
+          // Mostra solo gli assi usati: prima comparivano anche assi vuoti da 0 a 1.
+          yPrimary: { position: 'left', display: datasets.some(d => d.yAxisID === 'yPrimary') },
+          yPercentage: { position: 'right', display: datasets.some(d => d.yAxisID === 'yPercentage'), grid: { drawOnChartArea: false }, ticks: { callback: (v) => v + '%' } } } }
     });
 
     // Render Trend Chart
     if (trendChart) trendChart.destroy();
-    const weightDataForTrend = fullData.map(d => ({ x: new Date(d.date).getTime(), y: parseFloat(d.weight) }));
-    const trendData = linearRegression(weightDataForTrend);
+    // Media mobile a 7 giorni al posto della retta su tutto lo storico, che mescolava fasi diverse.
+    const visibili = weightSeries(filteredData);
+    const daT = visibili.length ? visibili[0].t : Infinity;
+    const aT = visibili.length ? visibili[visibili.length - 1].t : -Infinity;
+    const media7 = movingAverage(weightSeries(fullData)).filter(p => p.t >= daT && p.t <= aT);
     trendChart = setupChart('velocity-chart-canvas', {
       type: 'line',
       data: {
           datasets: [{
-              label: 'Trend del Peso (kg)',
-              data: filteredData.map(d => ({ x: new Date(d.date), y: trendData.m * new Date(d.date).getTime() + trendData.b })),
+              label: 'Media 7 giorni (kg)',
+              data: media7.map(p => ({ x: new Date(p.t), y: Math.round(p.media * 10) / 10 })),
               borderColor: 'rgba(255, 99, 132, 1)',
               fill: false,
               pointRadius: 0,
@@ -204,6 +211,8 @@ export function renderCharts() {
               label: 'Peso (kg)',
               data: filteredData.map(d => ({ x: new Date(d.date), y: parseFloat(d.weight) })),
               type: 'scatter',
+              backgroundColor: 'rgba(77, 182, 172, 0.9)',
+              borderColor: 'rgba(77, 182, 172, 1)',
           }]
       },
       options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'time', time: { unit: 'day' } } } }
