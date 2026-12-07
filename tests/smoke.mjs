@@ -73,6 +73,7 @@ async function visita(browser, nome, opzioni, base, storage) {
   for (const s of SEZIONI) {
     passo = s;
     const bottone = page.locator(`#nav-${s}`);
+    if (await bottone.evaluate((b) => b.hidden)) continue; // voce nascosta apposta (es. Ricette senza ricette pubblicate)
     if (!(await bottone.isVisible())) {
       const hamburger = page.locator('#hamburger-btn');
       if (await hamburger.isVisible()) {
@@ -131,6 +132,22 @@ async function seme(page, chiavi) {
   await page.reload({ waitUntil: 'networkidle' });
 }
 const PERCORSI = {
+  // Due pasti con soia oggi: il giorno mostra l'avviso della regola; Ricette è nascosta (nessuna ricetta pubblicata).
+  'regola soia e ricette nascoste': async (page) => {
+    const dati = await datiDiProva();
+    const oggi = new Date();
+    const iso = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}-${String(oggi.getDate()).padStart(2, '0')}`;
+    const pasto = (id) => dati.healtyproUserMeals.find((m) => m.id === id);
+    await page.evaluate(({ d, iso, pranzo, spuntino }) => {
+      localStorage.setItem('healtyproUserIngredients', JSON.stringify(d.healtyproUserIngredients));
+      localStorage.setItem('healtyproUserMeals', JSON.stringify(d.healtyproUserMeals));
+      localStorage.setItem('dynamicProtocolPlan', JSON.stringify({ [`${iso}-Pranzo`]: pranzo, [`${iso}-Spuntino Pomeridiano`]: spuntino }));
+    }, { d: dati, iso, pranzo: pasto('3'), spuntino: pasto('20') });
+    await page.reload({ waitUntil: 'networkidle' });
+    const avviso = await page.locator('#today-widget .target-regola').first().textContent().catch(() => '');
+    if (!/soia ×2/.test(avviso || '')) throw new Error(`avviso della soia assente (trovato: "${avviso}")`);
+    if (!(await page.locator('#nav-recipes').evaluate((b) => b.hidden))) throw new Error('la voce Ricette dovrebbe essere nascosta');
+  },
   // App vuota → Grafici → due pesate → Grafici: i canvas sparivano e l'app andava in errore.
   'prima pesata': async (page) => {
     await page.click('#nav-charts'); await page.waitForTimeout(200);

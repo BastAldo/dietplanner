@@ -5,6 +5,7 @@ import { formatIngredientsSummary } from '../utils/formatters.js';
 import { dayMeals as getDayMeals, sumMeals, evaluateDay } from '../core/dayTotals.js';
 import { escapeHtml } from '../utils/html.js';
 import { weighInReminder, weightSeries } from '../core/weightTrend.js';
+import { allRules, dayRuleViolations } from '../core/validation.js';
 
 let plannerWeekChart = null;
 
@@ -83,8 +84,9 @@ function formatMealStats(meal) {
 }
 
 // Totali del giorno (core/dayTotals.js) e confronto con gli obiettivi dell'utente.
-function calculateDailyMacros(isoDate, weeklyPlan, userProfile, userGoals = {}) {
-  const tot = sumMeals(getDayMeals(isoDate, weeklyPlan, getActiveMealSlots(userProfile)));
+function calculateDailyMacros(isoDate, weeklyPlan, userProfile, userGoals = {}, rules = []) {
+  const meals = getDayMeals(isoDate, weeklyPlan, getActiveMealSlots(userProfile));
+  const tot = sumMeals(meals);
   const [minK, maxK] = tot.calories;
   let calString = '';
   if (minK > 0 || maxK > 0) {
@@ -95,11 +97,11 @@ function calculateDailyMacros(isoDate, weeklyPlan, userProfile, userGoals = {}) 
     formatMacroRange(tot.carb[0], tot.carb[1], 'C'),
     formatMacroRange(tot.fat[0], tot.fat[1], 'F')
   ].filter(Boolean).join(' | ');
-  return { calString, macroString, targetHTML: formatTargetStatus(tot, userGoals) };
+  return { calString, macroString, targetHTML: formatTargetStatus(tot, userGoals, dayRuleViolations(meals, allRules(rules))) };
 }
 
 // Riga "obiettivo": scarto in kcal e proteine rispetto a Obiettivi; avviso se un pasto ha dati mancanti.
-function formatTargetStatus(tot, goals) {
+function formatTargetStatus(tot, goals, violations = []) {
   if (!tot.pasti) return '';
   const e = evaluateDay(tot, goals);
   const parti = [];
@@ -112,6 +114,7 @@ function formatTargetStatus(tot, goals) {
     parti.push(`<span class="target-${e.prot}" title="Minimo ${goals.min_protein} g di proteine">${e.prot === 'ok' ? '✓' : '✗'} P ${segno}${e.protDelta} g</span>`);
   }
   if (tot.incompleto) parti.push(`<span class="target-incompleto" title="Un pasto ha ingredienti senza dati: il totale è sottostimato">⚠ dati mancanti</span>`);
+  for (const v of violations) parti.push(`<span class="target-regola" title="${escapeHtml(v.message)}">⚠ ${escapeHtml(v.rule.label || v.rule.tag || 'regola')} ×${v.count}</span>`);
   return parti.length ? `<div class="daily-target">${parti.join(' ')}</div>` : '';
 }
 
@@ -226,7 +229,7 @@ function renderPlannerWeekChart(state, weekStart) {
 function renderTodayWidget(state, todayISO) {
   const widget = document.getElementById('today-widget');
   const { userProfile, weeklyPlan, weeklyWorkouts } = state;
-  const dailyMacros = calculateDailyMacros(todayISO, weeklyPlan, userProfile, state.userGoals);
+  const dailyMacros = calculateDailyMacros(todayISO, weeklyPlan, userProfile, state.userGoals, state.rules);
   
   const activeMealSlots = getActiveMealSlots(userProfile);
   const dayMeals = activeMealSlots.map(type => ({ type, meal: weeklyPlan[`${todayISO}-${type}`] })).filter(item => item.meal);
@@ -274,7 +277,7 @@ function renderCalendarView(state, weekStart) {
     dayDate.setDate(dayDate.getDate() + i);
     const dayName = DAYS[i];
     const isoDate = toISODateString(dayDate);
-    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals);
+    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals, state.rules);
     const workoutList = weeklyWorkouts[`${isoDate}-${WORKOUT_SLOT_ID}`];
 
     let summaryHTML = `<div class="daily-calories">${dailyMacros.calString}</div><div class="daily-macros">${dailyMacros.macroString}</div>${dailyMacros.targetHTML}`;
@@ -316,7 +319,7 @@ function renderLogView(state, weekStart) {
     const activeMealSlots = getActiveMealSlots(userProfile);
     const dayMeals = activeMealSlots.map(type => ({ type, meal: weeklyPlan[`${isoDate}-${type}`] })).filter(item => item.meal);
     const completedWorkouts = workoutHistory[isoDate] || [];
-    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals);
+    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals, state.rules);
 
     if (dayMeals.length > 0 || completedWorkouts.length > 0) {
       hasContent = true;

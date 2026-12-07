@@ -38,6 +38,7 @@ body {
 .toast.is-success { border-left-color: var(--success-color); }
 .toast.is-error { border-left-color: var(--danger-color); }
 .toast.is-info { border-left-color: var(--secondary-color); }
+.toast.is-warning { border-left-color: #f9a825; }
 
 /* --- GLOBAL ALERT BANNER --- */
 .global-alert {

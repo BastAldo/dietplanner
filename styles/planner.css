@@ -243,3 +243,4 @@
 
 /* Promemoria della pesata: senza pesate non si vede se il piano funziona */
 .weigh-in-reminder { margin: 0.5rem 0 0.25rem; padding: 0.5rem 0.75rem; border-radius: 8px; background: #fff3cd; color: #5d4200; font-weight: bold; font-size: 0.9rem; }
+.target-regola { color: #4a148c; background: #e1bee7; }

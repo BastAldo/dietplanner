@@ -78,6 +78,8 @@ export function renderApp() {
   const navProgressBtn = document.getElementById('nav-progress');
   const navChartsBtn = document.getElementById('nav-charts');
   const navRecipesBtn = document.getElementById('nav-recipes');
+  // Nessun pacchetto dice ancora dove stanno le ricette: la voce resta nascosta finché recipeBaseUrl è vuoto.
+  navRecipesBtn.hidden = !state.recipeBaseUrl;
   const navGoalsBtn = document.getElementById('nav-goals');
   const navExploreBtn = document.getElementById('nav-explore');
   const navProfileBtn = document.getElementById('nav-profile');

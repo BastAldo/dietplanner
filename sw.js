@@ -9,7 +9,7 @@
 // - tutto il resto (hub dei pacchetti, immagini di terzi) non passa di qui.
 // CACHE_NAME serve solo a ripulire le copie vecchie quando cambia l'elenco dei file. L'elenco è controllato da
 // tests/unit/pwa.test.mjs: ogni modulo importato da src/main.js deve esserci, e nessun file vuoto o inesistente.
-const CACHE_NAME = 'healtypro-v21';
+const CACHE_NAME = 'healtypro-v22';
 const CACHE_PREFIX = 'healtypro-';
 const APP_SHELL_FILES = [
   '.',
@@ -48,6 +48,7 @@ const APP_SHELL_FILES = [
   'src/core/calculations.js',
   'src/core/calorieCalculator.js',
   'src/core/dayTotals.js',
+  'src/core/validation.js',
   'src/core/importer.js',
   'src/core/weightTrend.js',
   'src/core/trainer.js',

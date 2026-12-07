@@ -5,6 +5,10 @@ import { escapeHtml } from '../../utils/html.js';
 import { formatIngredients } from '../../utils/formatters.js';
 import { openDayEditorModal } from './dayEditorModal.js';
 import { openWorkoutEditorModal } from './workoutEditorModal.js';
+import { showNotification } from '../notifications.js';
+import { allRules, dayRuleViolations } from '../../core/validation.js';
+import { dayMeals } from '../../core/dayTotals.js';
+import { ALL_MEAL_TYPES } from '../../utils/constants.js';
 
 export function openSelectionModal(slotId, returnIsoDate, relevantMeals) {
   log('Modals', 'Opening meal selection modal', { slotId });
@@ -89,6 +93,9 @@ export function openSelectionModal(slotId, returnIsoDate, relevantMeals) {
     const item = e.target.closest('.selection-item');
     if(item) { 
       updateWeeklyPlan(slotId, item.dataset.mealId); 
+      // Le regole non bloccano: avvisano subito se la giornata le supera (es. soia due volte).
+      const st = getState();
+      for (const v of dayRuleViolations(dayMeals(slotId.slice(0, 10), st.weeklyPlan, ALL_MEAL_TYPES), allRules(st.rules))) showNotification(v.message, 'warning', 6000);
       closeAndReturn(); 
     }
   };
