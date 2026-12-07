@@ -102,6 +102,17 @@ async function visita(browser, nome, opzioni, base, storage) {
       .filter((el) => el.childElementCount === 0 && /\bundefined\b|\bNaN\b|\[object Object\]/.test(el.textContent))
       .slice(0, 5).map((el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}: ${el.textContent.trim().slice(0, 80)}`));
     for (const v of vuoti) errori.push({ passo, tipo: 'testo rotto', testo: v });
+    // Pagina più larga dello schermo: su mobile il menu finisce fuori e si scorre di lato.
+    const largo = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth;
+      if (document.documentElement.scrollWidth <= w + 1) return null;
+      const colpevoli = [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > w + 1 && getComputedStyle(el).position !== 'fixed')
+        .filter((el) => ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
+        .slice(0, 3).map((el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''} (${Math.round(el.getBoundingClientRect().right)}px)`);
+      return `larghezza ${document.documentElement.scrollWidth}px su ${w}px: ${colpevoli.join(', ')}`;
+    });
+    if (largo) errori.push({ passo, tipo: 'sborda in orizzontale', testo: largo });
     await page.screenshot({ path: join(OUT, `${nome}-${s}.png`), fullPage: true });
   }
   await ctx.close();

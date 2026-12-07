@@ -168,3 +168,11 @@
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
+/* Mobile: la barra dei periodi andava oltre i 390 px e spingeva il menu fuori dallo schermo */
+@media (max-width: 600px) {
+  .charts-controls { gap: 0.4rem; }
+  .range-filter { gap: 0.25rem; padding: 0.3rem; flex-wrap: wrap; justify-content: center; min-width: 0; }
+  .range-filter .btn { padding: 0.4rem 0.55rem; font-size: 0.75rem; }
+  #charts-prev-btn, #charts-next-btn { flex-shrink: 0; width: 34px; height: 34px; }
+}
