@@ -14,14 +14,19 @@ const leggi = (rel) => readFileSync(join(RADICE, rel), 'utf8');
 
 // ---------- grafo degli import statici da src/main.js ----------
 
+// Percorsi relativi di import/export (anche su più righe: `import {\n a,\n b\n} from '...'`). Il `;` ferma la ricerca
+// a fine istruzione: un `export const x = 1;` non si unisce all'import della riga dopo.
+function specificatoriRelativi(sorgente) {
+  return [...sorgente.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'";]*?(?:from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => m[1]);
+}
+
 function moduliImportati(entrata) {
   const visti = new Set();
   const visita = (rel) => {
     if (visti.has(rel)) return;
     visti.add(rel);
     const dir = dirname(rel);
-    const specificatori = [...leggi(rel).matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"\n;]*?(?:from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => m[1]);
-    for (const spec of specificatori) visita(join(dir, spec));
+    for (const spec of specificatoriRelativi(leggi(rel))) visita(join(dir, spec));
   };
   visita(entrata);
   return [...visti].sort();
@@ -80,9 +85,31 @@ function caricaSw({ timer = setTimeout } = {}) {
     fetch: scarica,
   });
   const costanti = vm.runInContext(`${leggi('sw.js')}\n;({ APP_SHELL_FILES, CDN_LIBS, CACHE_NAME })`, ctx);
+  // Come in un browser: l'evento resta aperto finché respondWith() e le waitUntil() registrate non sono concluse; dopo,
+  // waitUntil() lancia InvalidStateError (qui registrato anche in `errori`, perché il codice potrebbe ignorarlo).
   const evento = (extra = {}) => {
     const attese = [];
-    return { ...extra, attese, risposta: undefined, respondWith(p) { this.risposta = p; }, waitUntil(p) { attese.push(p); } };
+    const errori = [];
+    let pendenti = 0;
+    let aperto = true;
+    const tieni = (p) => {
+      pendenti += 1;
+      const concluso = () => { pendenti -= 1; if (pendenti === 0) aperto = false; };
+      Promise.resolve(p).then(concluso, concluso);
+    };
+    return {
+      ...extra, attese, errori, risposta: undefined,
+      respondWith(p) { this.risposta = p; tieni(p); },
+      waitUntil(p) {
+        if (!aperto) {
+          const errore = new Error('InvalidStateError: waitUntil() su un evento già chiuso');
+          errori.push(errore);
+          throw errore;
+        }
+        attese.push(p);
+        tieni(p);
+      },
+    };
   };
   const esegui = async (tipo, extra) => {
     const ev = evento(extra);
@@ -92,13 +119,34 @@ function caricaSw({ timer = setTimeout } = {}) {
     return { ev, risposta };
   };
   // Gli array nati nel contesto vm hanno un altro prototipo: si copiano perché deepEqual li confronti.
-  return { ...costanti, APP_SHELL_FILES: [...costanti.APP_SHELL_FILES], CDN_LIBS: [...costanti.CDN_LIBS], gestori, stato, rete, caches, esegui, cacheApp: () => caches.open(costanti.CACHE_NAME) };
+  return { ...costanti, APP_SHELL_FILES: [...costanti.APP_SHELL_FILES], CDN_LIBS: [...costanti.CDN_LIBS], gestori, stato, rete, caches, evento, esegui, cacheApp: () => caches.open(costanti.CACHE_NAME) };
 }
 
 const richiesta = (percorso, extra = {}) => ({ url: BASE + percorso, method: 'GET', mode: 'cors', ...extra });
 const testo = (risposta) => risposta.text();
 
 // ---------- elenco dell'app shell ----------
+
+test('il grafo degli import vede anche quelli su più righe, senza unire istruzioni diverse', () => {
+  const sorgente = [
+    "import {",
+    "  uno, due,",
+    "  tre",
+    "} from '../core/a.js';",
+    "import { quattro } from './b.js';",
+    "export * from './c.js';",
+    "export {",
+    "  cinque",
+    "} from '../d.js';",
+    "import './effetto.js';",
+    "export const costante = 1;",
+    "const testo = \"import x from './nel-testo.js'\";",
+    "import definitivo from \"./doppi-apici.js\";",
+    "import { libreria } from 'https://cdn.esempio.test/lib.js';",
+  ].join('\n');
+  assert.deepEqual(specificatoriRelativi(sorgente),
+    ['../core/a.js', './b.js', './c.js', '../d.js', './effetto.js', './doppi-apici.js']);
+});
 
 test('ogni modulo importato da src/main.js è nell\'app shell (altrimenti offline l\'intero grafo ES non parte)', () => {
   const { APP_SHELL_FILES } = caricaSw();
@@ -243,8 +291,11 @@ test('fetch: rete bloccata (né risposta né errore) → dopo il timeout la copi
   const cache = await sw.cacheApp();
   await cache.put(`${BASE}src/main.js`, new Response('copia in cache'));
   sw.rete.fetch = () => new Promise(() => {}); // rete "agganciata ma ferma"
-  const { risposta } = await sw.esegui('fetch', { request: richiesta('src/main.js') });
-  assert.equal(await testo(risposta), 'copia in cache');
+  // Senza esegui(): la waitUntil() della rete non si conclude mai (il browser la interrompe da sé), qui non si aspetta.
+  const ev = sw.evento({ request: richiesta('src/main.js') });
+  sw.gestori.fetch(ev);
+  assert.equal(await testo(await ev.risposta), 'copia in cache');
+  assert.deepEqual(ev.errori, []);
 });
 
 test('fetch: rete lenta e nessuna copia → si aspetta la rete invece di fallire', async () => {
@@ -252,6 +303,37 @@ test('fetch: rete lenta e nessuna copia → si aspetta la rete invece di fallire
   sw.rete.fetch = () => new Promise((ok) => setTimeout(() => ok(new Response('arrivata tardi')), 20));
   const { risposta } = await sw.esegui('fetch', { request: richiesta('src/main.js') });
   assert.equal(await testo(risposta), 'arrivata tardi');
+});
+
+test('fetch: la rete risponde DOPO il timeout (copia già servita) → la copia nuova si salva senza waitUntil a evento chiuso', async () => {
+  const sw = caricaSw({ timer: (fn, _ms, ...a) => setTimeout(fn, 0, ...a) });
+  const cache = await sw.cacheApp();
+  await cache.put(`${BASE}src/main.js`, new Response('copia vecchia'));
+  let arriva;
+  sw.rete.fetch = () => new Promise((ok) => { arriva = () => ok(new Response('versione nuova')); });
+  const ev = sw.evento({ request: richiesta('src/main.js') });
+  sw.gestori.fetch(ev);
+  assert.equal(await testo(await ev.risposta), 'copia vecchia', 'allo scadere del timeout si serve la copia');
+  arriva();
+  await Promise.all(ev.attese);
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual(ev.errori.map((e) => e.message), []);
+  assert.equal(await testo(await cache.match(`${BASE}src/main.js`)), 'versione nuova');
+});
+
+test('fetch: rete che fallisce dopo il timeout (copia già servita) → nessun errore e copia in cache intatta', async () => {
+  const sw = caricaSw({ timer: (fn, _ms, ...a) => setTimeout(fn, 0, ...a) });
+  const cache = await sw.cacheApp();
+  await cache.put(`${BASE}src/main.js`, new Response('copia'));
+  let cade;
+  sw.rete.fetch = () => new Promise((_ok, no) => { cade = () => no(new TypeError('rete caduta')); });
+  const ev = sw.evento({ request: richiesta('src/main.js') });
+  sw.gestori.fetch(ev);
+  assert.equal(await testo(await ev.risposta), 'copia');
+  cade();
+  await Promise.all(ev.attese); // la waitUntil() non deve rifiutare
+  assert.deepEqual(ev.errori, []);
+  assert.equal(await testo(await cache.match(`${BASE}src/main.js`)), 'copia');
 });
 
 test('fetch: libreria CDN dalla cache senza passare dalla rete; se manca si scarica con CORS e si salva', async () => {
@@ -268,6 +350,25 @@ test('fetch: libreria CDN dalla cache senza passare dalla rete; se manca si scar
   assert.equal(await testo(scaricata.risposta), 'libreria scaricata');
   assert.equal(sw.rete.chiamate.at(-1).init.mode, 'cors');
   assert.equal(await testo(await cache.match(seconda)), 'libreria scaricata');
+});
+
+test('fetch: libreria CDN non in cache e rete assente → una Response di errore, non una promise rifiutata', async () => {
+  const sw = caricaSw();
+  sw.rete.fetch = async () => { throw new TypeError('offline'); };
+  const { risposta } = await sw.esegui('fetch', { request: { url: sw.CDN_LIBS[0], method: 'GET', mode: 'no-cors' } });
+  assert.ok(risposta instanceof Response);
+  assert.equal(risposta.type, 'error');
+});
+
+test('fetch: stessa origine ma fuori dalla cartella dell\'app (altri repo di github.io) non viene intercettato', async () => {
+  const sw = caricaSw();
+  for (const url of ['https://esempio.test/altro-repo/src/main.js', 'https://esempio.test/dietplanner-altro/index.html', 'https://esempio.test/']) {
+    const { risposta } = await sw.esegui('fetch', { request: { url, method: 'GET', mode: 'navigate' } });
+    assert.equal(risposta, undefined, url);
+  }
+  assert.equal(sw.rete.chiamate.length, 0, 'la rete non va toccata');
+  const dentro = await sw.esegui('fetch', { request: richiesta('styles/base.css') });
+  assert.ok(dentro.risposta instanceof Response, 'i file dell\'app restano intercettati');
 });
 
 test('fetch: POST e richieste di terzi (hub dei pacchetti, immagini) non vengono intercettati', async () => {

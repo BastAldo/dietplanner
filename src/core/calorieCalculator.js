@@ -24,11 +24,15 @@ export function processMealsWithMacros(meals, ingredients) {
   const perId = new Map(ingredients.map((ing) => [ing.id, ing]));
 
   return meals.map((meal) => {
+    // Formato vecchio: niente lista di ingredienti (o solo testo) e kcal/macro scritte a mano. Non c'è nulla da
+    // calcolare e ricalcolare darebbe 0: il pasto resta com'è.
+    if (!Array.isArray(meal.ingredienti)) return { ...meal, incompleto: false, mancanti: [] };
+
     const tot = {};
     for (const k of Object.keys(NUTRIENTI)) tot[k] = [0, 0];
     const mancanti = [];
 
-    for (const item of Array.isArray(meal.ingredienti) ? meal.ingredienti : []) {
+    for (const item of meal.ingredienti) {
       const data = perId.get(item.id);
       const grammi = data ? gramsRange(item, data) : null;
       if (!grammi) {

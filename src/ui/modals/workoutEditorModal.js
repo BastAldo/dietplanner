@@ -49,22 +49,25 @@ function formatExerciseDetails(exercise) {
   return details;
 }
 
+// Riga di un esercizio della lista. Serie, ripetizioni, tempi e id arrivano dai dati dell'esercizio (anche da pacchetti
+// esterni): vanno escapati come il nome.
+export function renderExerciseRow(exercise, index) {
+  return `<div class="meal-details draggable-item" data-index="${index}" data-instance-id="${escapeHtml(exercise.instanceId)}">
+              <div class="drag-handle">${renderIcon('DRAG_HANDLE', { width: 18, height: 18 })}</div>
+              <div class="exercise-info">
+                  <span class="meal-details__name">${escapeHtml(exercise.name)}</span>
+                  <span class="exercise-details-summary">${escapeHtml(formatExerciseDetails(exercise))}</span>
+              </div>
+              <div class="meal-actions">
+                  <button class="btn-edit-exercise" title="Modifica" data-index="${index}">${renderIcon('EDIT', { width: 16, height: 16 })}</button>
+                  <button class="btn-remove-exercise" title="Rimuovi" data-index="${index}">${renderIcon('TRASH', { width: 16, height: 16 })}</button>
+              </div>
+          </div>`;
+}
+
 function renderList() {
   const body = document.getElementById('workout-editor-body');
-  let exercisesHTML = localExercises.map((exercise, index) => {
-      const exerciseDetails = formatExerciseDetails(exercise);
-      return `<div class="meal-details draggable-item" data-index="${index}" data-instance-id="${exercise.instanceId}">
-                  <div class="drag-handle">${renderIcon('DRAG_HANDLE', { width: 18, height: 18 })}</div>
-                  <div class="exercise-info">
-                      <span class="meal-details__name">${escapeHtml(exercise.name)}</span>
-                      <span class="exercise-details-summary">${exerciseDetails}</span>
-                  </div>
-                  <div class="meal-actions">
-                      <button class="btn-edit-exercise" title="Modifica" data-index="${index}">${renderIcon('EDIT', { width: 16, height: 16 })}</button>
-                      <button class="btn-remove-exercise" title="Rimuovi" data-index="${index}">${renderIcon('TRASH', { width: 16, height: 16 })}</button>
-                  </div>
-              </div>`;
-  }).join('');
+  let exercisesHTML = localExercises.map(renderExerciseRow).join('');
 
   const addExerciseButton = `<button class="btn-add-exercise">${UI_TEXT.ADD_EXERCISE_BTN}</button>`;
   body.innerHTML = `<div class="day-editor-list workout-editor-list">${exercisesHTML}</div>${addExerciseButton}`;

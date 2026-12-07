@@ -8,6 +8,13 @@ const parseData = (s) => {
   return new Date(y, m - 1, d).getTime();
 };
 
+// Numero progressivo del giorno di calendario (locale) di un istante. Le finestre si contano in giorni di calendario:
+// sottrarre multipli di 24 h dalla mezzanotte locale sbaglia di un giorno quando c'è il cambio d'ora.
+const giornoDi = (t) => {
+  const d = new Date(t);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / GIORNO;
+};
+
 /** Pesate valide in ordine di data: [{ t, kg }]. Più pesate nello stesso giorno: vale la media. */
 export function weightSeries(entries) {
   const perGiorno = new Map();
@@ -24,16 +31,22 @@ export function weightSeries(entries) {
     .map(([t, v]) => ({ t, kg: v.reduce((s, x) => s + x, 0) / v.length }));
 }
 
+const conGiorni = (series) => series.map((p) => ({ g: giornoDi(p.t), kg: p.kg }));
+
+function mediaFinestra(punti, fine, giorni) {
+  const v = punti.filter((p) => p.g > fine - giorni && p.g <= fine);
+  return v.length ? { media: v.reduce((s, p) => s + p.kg, 0) / v.length, n: v.length } : null;
+}
+
 /** Media delle pesate nei `giorni` che finiscono a `fine` (compresa). null se non ce ne sono. */
 export function averageInWindow(series, fine, giorni = 7) {
-  const da = fine - (giorni - 1) * GIORNO;
-  const v = series.filter((p) => p.t >= da && p.t <= fine);
-  return v.length ? { media: v.reduce((s, p) => s + p.kg, 0) / v.length, n: v.length } : null;
+  return mediaFinestra(conGiorni(series), giornoDi(fine), giorni);
 }
 
 /** Media mobile a 7 giorni per ogni pesata: [{ t, media }]. */
 export function movingAverage(series, giorni = 7) {
-  return series.map((p) => ({ t: p.t, media: averageInWindow(series, p.t, giorni).media }));
+  const punti = conGiorni(series);
+  return series.map((p, i) => ({ t: p.t, media: mediaFinestra(punti, punti[i].g, giorni).media }));
 }
 
 /**
@@ -41,16 +54,15 @@ export function movingAverage(series, giorni = 7) {
  * null se ci sono meno di 3 pesate o coprono meno di 7 giorni: troppo poco per dire qualcosa.
  */
 export function recentTrend(series, oggi = Date.now(), giorni = 28) {
-  const d = new Date(oggi);
-  const fine = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() + GIORNO - 1; // fine del giorno LOCALE
-  const v = series.filter((p) => p.t > fine - giorni * GIORNO && p.t <= fine);
-  if (v.length < 3 || v[v.length - 1].t - v[0].t < 7 * GIORNO) return null;
+  const fine = giornoDi(oggi); // il giorno LOCALE di oggi vale per intero, anche subito dopo mezzanotte
+  const v = conGiorni(series).filter((p) => p.g > fine - giorni && p.g <= fine);
+  if (v.length < 3 || v[v.length - 1].g - v[0].g < 7) return null;
   const n = v.length;
-  const mx = v.reduce((s, p) => s + p.t, 0) / n;
+  const mx = v.reduce((s, p) => s + p.g, 0) / n;
   const my = v.reduce((s, p) => s + p.kg, 0) / n;
-  const num = v.reduce((s, p) => s + (p.t - mx) * (p.kg - my), 0);
-  const den = v.reduce((s, p) => s + (p.t - mx) ** 2, 0);
-  return { kgPerWeek: (num / den) * 7 * GIORNO, n, giorni };
+  const num = v.reduce((s, p) => s + (p.g - mx) * (p.kg - my), 0);
+  const den = v.reduce((s, p) => s + (p.g - mx) ** 2, 0);
+  return { kgPerWeek: (num / den) * 7, n, giorni };
 }
 
 /** Settimane all'obiettivo al ritmo attuale; null se il ritmo va nella direzione sbagliata o è quasi fermo. */
@@ -64,9 +76,7 @@ export function weeksToGoal(attuale, obiettivo, kgPerWeek) {
 /** Giorni dall'ultima pesata (giorni di calendario locali), o null se non ce ne sono. */
 export function daysSinceLastWeighIn(series, oggi = Date.now()) {
   if (!series.length) return null;
-  const d = new Date(oggi);
-  const inizioOggi = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return Math.max(0, Math.round((inizioOggi - series[series.length - 1].t) / GIORNO));
+  return Math.max(0, giornoDi(oggi) - giornoDi(series[series.length - 1].t));
 }
 
 /** Testo del promemoria se l'ultima pesata è più vecchia di `soglia` giorni (o non ce n'è nessuna), altrimenti null. */

@@ -1,6 +1,6 @@
 import { getWorkoutState, updateState } from '../../core/trainer/state.js';
 import { startWorkout, pauseWorkout, resumeWorkout, endWorkout, discardWorkout, confirmCurrentSet, skipPhase } from '../../core/trainer.js';
-import { getExecutionMode } from '../../core/trainer/queueBuilder.js';
+import { getExecutionMode, getTotalSets } from '../../core/trainer/queueBuilder.js';
 import { setView } from '../../core/state.js';
 import { log } from '../../utils/logger.js';
 import { UI_TEXT } from '../../config/uiText.js';
@@ -370,7 +370,7 @@ export class TrainerComponent {
     formatExerciseDetails(context) {
         const { exercise, set } = context;
         if (!exercise || !set) return '';
-        let details = `${UI_TEXT.TRAINER_SET_LABEL} ${set} ${UI_TEXT.TRAINER_OF_SETS_LABEL} ${exercise.defaultSets}`;
+        let details = `${UI_TEXT.TRAINER_SET_LABEL} ${set} ${UI_TEXT.TRAINER_OF_SETS_LABEL} ${getTotalSets(exercise)}`;
         
         const mode = getExecutionMode(exercise);
         if (mode === 'guided_tempo') {

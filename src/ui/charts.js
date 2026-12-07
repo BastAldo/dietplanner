@@ -182,7 +182,6 @@ export function renderCharts() {
     const { currentRangeFilter, dateOffset, selectedBiometric } = appData.ui.charts;
     const { filteredData, fullData, startDate } = getBiometricsData(appData, currentRangeFilter, dateOffset);
 
-    applyChartDefaults();
     updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData, startDate);
     renderBiometricSelector(selectedBiometric);
 
@@ -197,6 +196,11 @@ export function renderCharts() {
     }
 
     renderSummaryStats(fullData, appData.userGoals.target_weight);
+
+    // Chart.js arriva da uno <script> esterno: offline manca. Le statistiche e la navigazione restano visibili e basta,
+    // senza lanciare ReferenceError (prima applyChartDefaults partiva prima di tutto e la pagina restava vuota).
+    if (typeof Chart === 'undefined') return;
+    applyChartDefaults();
 
     // Render Biometric Chart
     if (biometricChart) biometricChart.destroy();

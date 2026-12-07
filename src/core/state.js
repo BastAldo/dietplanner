@@ -6,6 +6,8 @@ import { log } from '../utils/logger.js';
 
 export const DEFAULT_HUB_URL = 'https://itbiohacker.github.io/BiohackerHub/';
 const LEGACY_HUB_URL = 'https://itbiohacker.github.io/BiohackerHub/BiohackerHub/';
+// L'hub è pubblicato alla radice di GitHub Pages: il vecchio indirizzo con /BiohackerHub/ ripetuto dà 404.
+const migrateHubUrl = (url) => (url === LEGACY_HUB_URL ? DEFAULT_HUB_URL : url);
 
 let state = {
   rules: [],
@@ -205,10 +207,9 @@ export function loadStateFromLocalStorage() {
   let url = storageGet(LOCAL_STORAGE_KEY_URL);
 
   if (url) {
-      // L'hub è pubblicato alla radice di GitHub Pages: il vecchio indirizzo con /BiohackerHub/ ripetuto dà 404.
       if (url === LEGACY_HUB_URL) {
           log('State', 'Migrating legacy hub URL.');
-          url = DEFAULT_HUB_URL;
+          url = migrateHubUrl(url);
           storageSet(LOCAL_STORAGE_KEY_URL, url);
       }
       state.contentHubUrl = url;
@@ -245,21 +246,55 @@ export function refreshMealMacros() {
   }
 }
 
+// Campi di un backup: [nome, tipo, tenerePresente]. Assente o null: valore vuoto, oppure quello attuale se
+// tenerePresente (i backup vecchi non hanno esercizi e schemi e non devono cancellarli). Presente ma di tipo
+// sbagliato: il backup non è valido.
+const BACKUP_FIELDS = [
+  ['weeklyPlan', AS_OBJECT, false],
+  ['weeklyWorkouts', AS_OBJECT, false],
+  ['workoutHistory', AS_OBJECT, false],
+  ['masterWorkoutTemplateList', AS_LIST, true],
+  ['biometricData', AS_LIST, false],
+  ['userProfile', AS_OBJECT, false],
+  ['userGoals', AS_OBJECT, false],
+  ['masterIngredientList', AS_LIST, false],
+  ['masterMealList', AS_LIST, false],
+  ['masterWorkoutList', AS_LIST, true]
+];
+
+// Controlla tutto il backup senza toccare lo stato e restituisce i valori da applicare; lancia se qualcosa non va.
+function readBackup(backupData) {
+  if (!isPlainObject(backupData)) throw new Error('Backup non valido: non è un oggetto');
+  const next = {};
+  for (const [field, type, keepCurrent] of BACKUP_FIELDS) {
+    const value = backupData[field];
+    if (value === undefined || value === null) {
+      next[field] = keepCurrent ? state[field] : type.empty();
+    } else if (type.isValid(value)) {
+      next[field] = value;
+    } else {
+      throw new Error(`Backup non valido: ${field} ha un tipo sbagliato`);
+    }
+  }
+  const url = backupData.contentHubUrl;
+  if (url !== undefined && url !== null && typeof url !== 'string') throw new Error('Backup non valido: contentHubUrl non è un testo');
+  next.contentHubUrl = migrateHubUrl(url || DEFAULT_HUB_URL);
+  return next;
+}
+
 export function setAppState(backupData) {
   log('State', 'Restoring application state from backup');
-  state.weeklyPlan = backupData.weeklyPlan || {};
-  state.weeklyWorkouts = backupData.weeklyWorkouts || {};
-  state.workoutHistory = backupData.workoutHistory || {};
-  // I backup vecchi non hanno esercizi e schemi: in quel caso si tengono quelli presenti invece di cancellarli.
-  state.masterWorkoutTemplateList = backupData.masterWorkoutTemplateList ?? state.masterWorkoutTemplateList;
-  state.contentHubUrl = backupData.contentHubUrl || DEFAULT_HUB_URL;
-  state.biometricData = backupData.biometricData || [];
-  state.userProfile = backupData.userProfile || {};
-  state.userGoals = backupData.userGoals || {};
-  state.masterIngredientList = backupData.masterIngredientList || [];
-  state.masterMealList = backupData.masterMealList || [];
-  state.masterWorkoutList = backupData.masterWorkoutList ?? state.masterWorkoutList;
-  refreshMealMacros();
+  const next = readBackup(backupData);
+  const before = { ...state }; // se il ricalcolo lancia comunque (elementi malformati) si torna com'era, senza salvare
+  try {
+    Object.assign(state, next);
+    refreshMealMacros();
+  } catch (e) {
+    Object.assign(state, before);
+    throw e;
+  }
+  // I pacchetti di Esplora vengono dall'hub di prima: con quello del backup vanno ricaricati.
+  state.ui.explore = { ...state.ui.explore, packages: [], status: 'idle' };
   saveStateToLocalStorage();
   storageSet(LOCAL_STORAGE_KEY_URL, state.contentHubUrl);
   notify();

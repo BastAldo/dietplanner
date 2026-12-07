@@ -41,6 +41,19 @@ export function gramsPlaceholder(item) {
   return 'Grammi';
 }
 
+/**
+ * Quantità scritta dall'utente in un campo (grammi o pezzi) sull'ingrediente `item`. Lo 0 è un valore, il campo vuoto
+ * (o non numerico) è nessun valore. Un intervallo di grammi vecchio (quantita_g_min/max) non vale più: se restasse,
+ * svuotando il campo il pasto terrebbe i vecchi grammi senza che l'utente li veda.
+ */
+export function applyQuantityInput(item, field, raw) {
+  const value = parseFloat(raw);
+  item[field] = Number.isFinite(value) ? value : null;
+  delete item.quantita_g_min;
+  delete item.quantita_g_max;
+  return item;
+}
+
 function renderIngredientRows() {
   const listContainer = document.getElementById('meal-editor-ingredients-list');
   const { masterIngredientList } = getState();
@@ -52,8 +65,8 @@ function renderIngredientRows() {
     listContainer.innerHTML = tempIngredients.map((item, index) => `
       <div class="meal-editor-ingredient-row" data-index="${index}">
         <select name="ingredient_${index}" required>${optionsHtml}</select>
-        <input type="number" name="quantita_g_${index}" placeholder="${escapeHtml(gramsPlaceholder(item))}" min="0" value="${escapeHtml(item.quantita_g || '')}" class="quantita_g">
-        <input type="number" name="quantita_pezzi_${index}" placeholder="Pezzi" min="0" value="${escapeHtml(item.quantita_pezzi || '')}" class="quantita_pezzi">
+        <input type="number" name="quantita_g_${index}" placeholder="${escapeHtml(gramsPlaceholder(item))}" min="0" value="${escapeHtml(item.quantita_g ?? '')}" class="quantita_g">
+        <input type="number" name="quantita_pezzi_${index}" placeholder="Pezzi" min="0" value="${escapeHtml(item.quantita_pezzi ?? '')}" class="quantita_pezzi">
         <button type="button" class="btn-remove-ingredient">${renderIcon('TRASH', { width: 18, height: 18 })}</button>
       </div>
     `).join('');
@@ -144,9 +157,12 @@ function handleIngredientInputChange(e) {
   if (target.matches('select')) {
     tempIngredients[index].id = target.value;
   } else if (target.matches('input[name^="quantita_g"]')) {
-    tempIngredients[index].quantita_g = parseFloat(target.value) || null;
+    applyQuantityInput(tempIngredients[index], 'quantita_g', target.value);
+    target.placeholder = gramsPlaceholder(tempIngredients[index]); // senza più l'intervallo torna "Grammi"
   } else if (target.matches('input[name^="quantita_pezzi"]')) {
-    tempIngredients[index].quantita_pezzi = parseFloat(target.value) || null;
+    applyQuantityInput(tempIngredients[index], 'quantita_pezzi', target.value);
+    const gramsInput = row.querySelector('input[name^="quantita_g"]');
+    if (gramsInput) gramsInput.placeholder = gramsPlaceholder(tempIngredients[index]);
   }
   updateTotals();
 }
@@ -191,7 +207,8 @@ export function openMealEditorModal(meal = null) {
   isEditingMode = meal !== null;
   log('Modals', isEditingMode ? 'Opening meal editor (edit)' : 'Opening meal editor (new)', { meal });
 
-  tempIngredients = isEditingMode ? JSON.parse(JSON.stringify(meal.ingredienti || [])) : [];
+  // Pasti in formato vecchio hanno gli ingredienti come testo: l'editor parte vuoto invece di andare in errore su .map.
+  tempIngredients = isEditingMode && Array.isArray(meal.ingredienti) ? JSON.parse(JSON.stringify(meal.ingredienti)) : [];
 
   const modal = document.getElementById('meal-editor-modal');
   const form = modal.querySelector('#meal-editor-form');

@@ -172,14 +172,15 @@ export function parsePlannerValues(fields, exercise) {
   return { values };
 }
 
-function renderLogForm(body, exercise) {
+// Modulo di correzione delle serie registrate: pesi e ripetizioni vengono dallo storico (anche importato), quindi escapati.
+export function renderLogForm(body, exercise) {
   const showWeight = exercise.defaultWeight || exercise.setsData.some(s => s.weight > 0);
   let formHTML = `<form id="logged-exercise-form" class="structured-form">`;
   formHTML += exercise.setsData.map((set, index) => {
       const weightInput = showWeight ? `
           <div class="form-group">
               <label for="set-weight-${index}">${UI_TEXT.LOGGED_EXERCISE_WEIGHT_LABEL}</label>
-              <input type="number" id="set-weight-${index}" name="weight_${index}" value="${set.weight || 0}" min="0" step="0.1">
+              <input type="number" id="set-weight-${index}" name="weight_${index}" value="${escapeHtml(set.weight ?? 0)}" min="0" step="0.1">
           </div>
       ` : '';
       return `
@@ -187,7 +188,7 @@ function renderLogForm(body, exercise) {
               <span class="set-editor-label">${UI_TEXT.LOGGED_EXERCISE_SET_LABEL} ${index + 1}</span>
               <div class="form-group">
                   <label for="set-reps-${index}">${UI_TEXT.LOGGED_EXERCISE_REPS_LABEL}</label>
-                  <input type="number" id="set-reps-${index}" name="reps_${index}" value="${set.reps || 0}" min="0">
+                  <input type="number" id="set-reps-${index}" name="reps_${index}" value="${escapeHtml(set.reps ?? 0)}" min="0">
               </div>
               ${weightInput}
           </div>

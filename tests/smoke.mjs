@@ -271,6 +271,88 @@ const PERCORSI = {
     await page.click('#meal-editor-save-btn');
     attendi((await page.locator('#toast-container .toast.is-error').last().innerText()).includes('quantità'), 'salvato un ingrediente senza quantità');
   },
+
+  // Quantità 0 g: si salva e si rivede come 0 (prima campo vuoto e null). Svuotando i grammi di un ingrediente a
+  // intervallo il vecchio 40-60 non resta nascosto nel pasto: il totale sparisce e il salvataggio chiede la quantità.
+  'editor pasto: quantità 0 e intervallo svuotato': async (page) => {
+    await seme(page, {
+      healtyproUserIngredients: [{ id: 'ing_a', nome: 'Avena di prova', kcal_per_100g: 380, prot_per_100g: 13, carb_per_100g: 60, fat_per_100g: 7 }],
+      healtyproUserMeals: [{ id: 'm_tutti', nomePasto: 'Pasto per tutti', tipoPasto: 'Tutti', ingredienti: [{ id: 'ing_a', quantita_g_min: 40, quantita_g_max: 60 }] }],
+    });
+    await page.click('#nav-library');
+    await page.click('#library-tab-meals');
+    await page.click('#meal-list .btn-edit');
+    const grammi = '#meal-editor-ingredients-list input.quantita_g';
+    attendi((await page.locator('#meal-editor-totals').innerText()).includes('Kcal'), 'totale dell\'intervallo assente');
+    await page.fill(grammi, '50');
+    await page.fill(grammi, '');
+    attendi(await page.getAttribute(grammi, 'placeholder') === 'Grammi', 'il segnaposto mostra ancora l\'intervallo vecchio');
+    attendi((await page.locator('#meal-editor-totals').innerText()).trim() === '', 'restano i vecchi grammi min/max nel totale');
+    await page.click('#meal-editor-save-btn');
+    attendi(await page.locator('#toast-container .toast.is-error').count() === 1, 'salvato con l\'intervallo vecchio nascosto');
+    attendi((await page.locator('#toast-container .toast.is-error').last().innerText()).includes('quantità'), 'messaggio sulla quantità assente');
+
+    await page.fill(grammi, '0');
+    attendi(await page.inputValue(grammi) === '0', 'lo 0 non resta nel campo');
+    await page.click('#meal-editor-save-btn');
+    attendi(await page.locator('#toast-container .toast.is-error').count() === 1, 'una quantità di 0 g è stata rifiutata');
+    await page.waitForSelector('#meal-editor-modal.modal-hidden', { state: 'attached' });
+    await page.click('#meal-list .btn-edit');
+    attendi(await page.inputValue(grammi) === '0', 'lo 0 g appare come campo vuoto alla riapertura');
+  },
+
+  // Obiettivi: una tolleranza calorica di 0 si salva come 0 e si rivede come 0 (prima diventava 100 e il campo restava vuoto).
+  'obiettivi: tolleranza calorica 0': async (page) => {
+    await page.click('#nav-goals');
+    await page.fill('#goal-calories', '1800');
+    await page.fill('#goal-tolerance', '0');
+    await page.click('#goals-save-btn');
+    attendi(await page.locator('#toast-container .toast.is-error').count() === 0, 'salvataggio degli obiettivi rifiutato');
+    const salvata = () => page.evaluate(() => JSON.parse(localStorage.getItem('healtyproUserGoals')).kcal_tolerance);
+    attendi(await salvata() === 0, `tolleranza salvata: ${await salvata()}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('#nav-goals');
+    attendi(await page.inputValue('#goal-tolerance') === '0', `tolleranza mostrata: "${await page.inputValue('#goal-tolerance')}"`);
+    await page.fill('#goal-tolerance', '');
+    await page.click('#goals-save-btn');
+    attendi(await salvata() === 100, 'il campo vuoto non torna alla tolleranza predefinita');
+  },
+
+  // Ripristino di un backup: un file con il piano nullo o a lista è rifiutato con un errore e il profilo resta com'era;
+  // un backup valido chiede conferma e poi si applica.
+  'backup: file non valido rifiutato, valido ripristinato': async (page) => {
+    await seme(page, { healtyproUserProfile: { nickname: 'Prova' } });
+    await page.click('#nav-profile');
+    const scegli = async (contenuto) => {
+      const [scelta] = await Promise.all([page.waitForEvent('filechooser'), page.click('#restore-btn')]);
+      await scelta.setFiles({ name: 'backup.txt', mimeType: 'text/plain', buffer: Buffer.from(JSON.stringify(contenuto)) });
+    };
+    const nickname = () => page.evaluate(() => JSON.parse(localStorage.getItem('healtyproUserProfile')).nickname);
+    let rifiutati = 0;
+    for (const piano of [null, []]) {
+      await scegli({ weeklyPlan: piano, userProfile: { nickname: 'Altro' } });
+      rifiutati++;
+      await page.waitForFunction((n) => document.querySelectorAll('#toast-container .toast.is-error').length >= n, rifiutati, { timeout: 2000 })
+        .catch(() => { throw new Error(`backup con weeklyPlan ${JSON.stringify(piano)} accettato senza errore`); });
+      attendi(await page.locator('#confirm-modal.modal-hidden').count() === 1, 'chiesta la conferma per un backup non valido');
+      attendi(await nickname() === 'Prova', `profilo cambiato da un backup non valido: ${await nickname()}`);
+    }
+    await scegli({ weeklyPlan: {}, userProfile: { nickname: 'Ripristinato' } });
+    await page.waitForFunction(() => !document.querySelector('#confirm-modal').classList.contains('modal-hidden'));
+    await page.click('#confirm-modal .modal-footer button:first-child');
+    await page.waitForSelector('#toast-container .toast.is-success');
+    attendi(await nickname() === 'Ripristinato', 'il backup valido non è stato ripristinato');
+  },
+
+  // Senza Chart.js (offline lo <script> del CDN non arriva) le statistiche del peso si vedono e l'app non va in errore.
+  'grafici senza Chart.js': async (page) => {
+    await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await seme(page, { healtyproBiometricData: [{ date: giorniFaISO(10), weight: '80' }, { date: giorniFaISO(5), weight: '79.5' }, { date: giorniFaISO(1), weight: '79' }] });
+    attendi(await page.evaluate(() => typeof Chart) === 'undefined', 'Chart.js è stato caricato');
+    await page.click('#nav-charts');
+    await page.waitForTimeout(400);
+    attendi((await page.locator('#charts-summary-stats').innerText()).includes('kg'), 'statistiche del peso assenti senza Chart.js');
+  },
 };
 
 async function percorsi(browser, base) {

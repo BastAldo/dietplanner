@@ -8,6 +8,7 @@ import { fetchAndMergePackage } from '../api/configService.js';
 import { log } from '../utils/logger.js';
 import { escapeHtml } from '../utils/html.js';
 import { getState, setUiState } from '../core/state.js';
+import { getExecutionMode } from '../core/trainer/queueBuilder.js';
 import { openPackagePreviewModal } from './modals.js';
 import { ALL_MEAL_TYPES } from '../utils/constants.js';
 
@@ -195,7 +196,7 @@ export function renderGoalsPage(state) {
     document.getElementById('goals-save-btn').textContent = UI_TEXT.GOALS_SAVE_BTN;
     form.elements.avg_calories.value = state.userGoals.avg_calories || '';
     form.elements.num_workouts.value = state.userGoals.num_workouts || '';
-    form.elements.kcal_tolerance.value = state.userGoals.kcal_tolerance || '';
+    form.elements.kcal_tolerance.value = state.userGoals.kcal_tolerance ?? ''; // 0 è una tolleranza valida
     form.elements.min_protein.value = state.userGoals.min_protein || '';
     form.elements.target_weight.value = state.userGoals.target_weight || '';
 }
@@ -228,6 +229,26 @@ function getSetDetails(setData) {
     return details.join(' / ');
 }
 
+// Scheda di un esercizio nel riepilogo. Le serie previste sono un numero normalizzato come fa la coda del trainer
+// (defaultSets può mancare o essere un testo): il valore grezzo non finisce in innerHTML e senza serie scritte una
+// serie fatta vale "Completato" invece di "Incompleto".
+export function debriefingCardHtml(exercise) {
+  const totalSets = Math.max(1, Math.floor(Number(exercise.defaultSets)) || 1);
+  const isCompleted = exercise.setsCompleted === totalSets;
+  const setsData = Array.isArray(exercise.setsData) ? exercise.setsData : [];
+  return `
+          <div class="debriefing-card ${isCompleted ? 'completed' : 'incomplete'}">
+              <div class="debriefing-card-header"><h4>${escapeHtml(exercise.name)}</h4><div class="debriefing-status">${isCompleted ? UI_TEXT.DEBRIEFING_COMPLETED : UI_TEXT.DEBRIEFING_INCOMPLETE}</div></div>
+              <div class="debriefing-card-body">
+                <div class="exercise-stats">
+                  <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_SETS_COMPLETED}: ${escapeHtml(exercise.setsCompleted)}/${totalSets}</span>
+                  <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_TOTAL_TIME}: ${formatDuration(exercise.totalTime)}</span>
+                </div>
+                <div class="sets-details-container">${setsData.map((setData, i) => `<div class="set-detail-item"><span>${UI_TEXT.DEBRIEFING_SET_LABEL} ${i + 1}</span><span>${escapeHtml(getSetDetails(setData))}</span></div>`).join('')}</div>
+              </div>
+          </div>`;
+}
+
 export function renderDebriefingPage(state) {
   const summaryContainer = document.getElementById('debriefing-summary');
   const statsContainer = document.getElementById('debriefing-stats');
@@ -257,20 +278,7 @@ export function renderDebriefingPage(state) {
       ${tonnageHTML}
   `;
 
-  summaryContainer.innerHTML = summary.exercises.map(exercise => {
-      const isCompleted = exercise.setsCompleted === exercise.defaultSets;
-      return `
-          <div class="debriefing-card ${isCompleted ? 'completed' : 'incomplete'}">
-              <div class="debriefing-card-header"><h4>${escapeHtml(exercise.name)}</h4><div class="debriefing-status">${isCompleted ? UI_TEXT.DEBRIEFING_COMPLETED : UI_TEXT.DEBRIEFING_INCOMPLETE}</div></div>
-              <div class="debriefing-card-body">
-                <div class="exercise-stats">
-                  <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_SETS_COMPLETED}: ${exercise.setsCompleted}/${exercise.defaultSets}</span>
-                  <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_TOTAL_TIME}: ${formatDuration(exercise.totalTime)}</span>
-                </div>
-                <div class="sets-details-container">${exercise.setsData.map((setData, i) => `<div class="set-detail-item"><span>${UI_TEXT.DEBRIEFING_SET_LABEL} ${i + 1}</span><span>${escapeHtml(getSetDetails(setData))}</span></div>`).join('')}</div>
-              </div>
-          </div>`;
-  }).join('');
+  summaryContainer.innerHTML = summary.exercises.map(debriefingCardHtml).join('');
 }
 
 export function renderRecipesPage(state) {
@@ -315,12 +323,12 @@ function renderPackageFilters(state, activeLibraryTab) {
   tagsContainer.innerHTML = tagsHtml;
 }
 
-function formatExerciseDetails(exercise) {
+export function formatExerciseDetails(exercise) {
   const sets = exercise.defaultSets || '?';
   const rest = exercise.defaultRest || 0;
   let details = `${sets} set | Riposo: ${rest}s`;
 
-  const mode = exercise.execution_mode || 'guided_tempo';
+  const mode = getExecutionMode(exercise); // come coda, trainer ed editor: un vecchio type 'time' è una tenuta
 
   if (mode === 'logging') {
       if (exercise.defaultRepsMin && exercise.defaultRepsMax) {
@@ -473,7 +481,7 @@ export function renderLibraryPage(state) {
       
       // Filtro Modalità Esecuzione
       if (execModeFilter !== 'all') {
-        const mode = ex.execution_mode || 'guided_tempo'; // Default
+        const mode = getExecutionMode(ex);
         if (mode !== execModeFilter) return false;
       }
       

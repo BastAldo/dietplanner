@@ -27,6 +27,27 @@ export function buildBackup(state) {
   };
 }
 
+const isOggetto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Campi di un backup per tipo. weeklyPlan è obbligatorio (distingue un backup da un JSON qualunque); gli altri
+// possono mancare (backup vecchi), ma se ci sono devono avere il tipo giusto, come richiede setAppState.
+const BACKUP_OBJECTS = ['weeklyPlan', 'weeklyWorkouts', 'workoutHistory', 'userProfile', 'userGoals'];
+const BACKUP_LISTS = ['biometricData', 'masterIngredientList', 'masterMealList', 'masterWorkoutList', 'masterWorkoutTemplateList'];
+
+/** Primo problema del contenuto di un file di backup, come messaggio in italiano; null se è ripristinabile. */
+export function validateBackupData(data) {
+  if (!isOggetto(data)) return 'il file non contiene un backup (manca l\'oggetto principale).';
+  if (!isOggetto(data.weeklyPlan)) return 'manca il piano settimanale (weeklyPlan) o non è un oggetto.';
+  const manca = (v) => v === undefined || v === null;
+  for (const campo of BACKUP_OBJECTS) {
+    if (!manca(data[campo]) && !isOggetto(data[campo])) return `${campo} non è un oggetto.`;
+  }
+  for (const campo of BACKUP_LISTS) {
+    if (!manca(data[campo]) && !Array.isArray(data[campo])) return `${campo} non è una lista.`;
+  }
+  return null;
+}
+
 function handleProfileForm(e) {
   e.preventDefault();
   log('Interactions', 'Profile form submitted');
@@ -120,14 +141,22 @@ function handleRestoreBackup() {
             try {
                 const content = readerEvent.target.result;
                 const backupData = JSON.parse(content);
-                if (typeof backupData.weeklyPlan === 'object') { // Basic validation
-                    showConfirmModal({
-                        title: UI_TEXT.RESTORE_CONFIRM_TITLE,
-                        message: UI_TEXT.RESTORE_CONFIRM_MSG,
-                        onConfirm: () => { setAppState(backupData); showNotification(UI_TEXT.RESTORE_SUCCESS, 'success'); },
-                        type: 'danger'
-                    });
-                } else { throw new Error('Invalid structure'); }
+                const problem = validateBackupData(backupData);
+                if (problem) { showNotification(`${UI_TEXT.RESTORE_INVALID_FILE} ${problem}`, 'error'); return; }
+                showConfirmModal({
+                    title: UI_TEXT.RESTORE_CONFIRM_TITLE,
+                    message: UI_TEXT.RESTORE_CONFIRM_MSG,
+                    // setAppState controlla di nuovo tutto e, se rifiuta il backup, lascia lo stato com'era.
+                    onConfirm: () => {
+                        try {
+                            setAppState(backupData);
+                            showNotification(UI_TEXT.RESTORE_SUCCESS, 'success');
+                        } catch (err) {
+                            showNotification(`${UI_TEXT.RESTORE_INVALID_FILE} ${err.message}`, 'error');
+                        }
+                    },
+                    type: 'danger'
+                });
             } catch (err) { showNotification(UI_TEXT.RESTORE_INVALID_FILE, 'error'); }
         };
         reader.readAsText(file);

@@ -54,6 +54,13 @@ export function getExecutionMode(exercise) {
   return exercise?.execution_mode || (exercise?.type === 'time' ? 'guided_static' : 'guided_tempo');
 }
 
+// Numero di serie da eseguire e da mostrare: serie mancanti o non numeriche (dati di un pacchetto o un campo svuotato)
+// non cancellano l'esercizio, ne contano almeno una. Coda e trainer usano questo stesso valore.
+export function getTotalSets(exercise) {
+  const serie = Math.floor(Number(exercise?.defaultSets));
+  return Number.isFinite(serie) && serie > 1 ? serie : 1;
+}
+
 export function buildFullWorkoutQueue(exercisePlan) {
   const fullQueue = [];
 
@@ -64,8 +71,7 @@ export function buildFullWorkoutQueue(exercisePlan) {
 
   exercisePlan.forEach((exercise, exerciseIndex) => {
     const execution_mode = getExecutionMode(exercise);
-    // Serie mancanti o non numeriche (dati di un pacchetto o un campo svuotato) non cancellano l'esercizio: almeno una.
-    const totalSets = Math.max(1, Math.floor(Number(exercise.defaultSets)) || 1);
+    const totalSets = getTotalSets(exercise);
 
     for (let set = 1; set <= totalSets; set++) {
       const context = {

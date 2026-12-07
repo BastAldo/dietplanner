@@ -4,7 +4,7 @@ import { pausa, attendi } from './trainer_ambiente.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  initializeWorkout, startWorkout, pauseWorkout, resumeWorkout, skipPhase, collectSetData, resetWorkoutState,
+  initializeWorkout, startWorkout, pauseWorkout, resumeWorkout, endWorkout, skipPhase, collectSetData, resetWorkoutState,
 } from '../../src/core/trainer.js';
 import { getWorkoutState, updateState } from '../../src/core/trainer/state.js';
 import { runTimerAnimation, mantieniSchermoAcceso, rilasciaSchermo } from '../../src/core/trainer/animation.js';
@@ -130,9 +130,19 @@ test('lo schermo resta acceso mentre l\'allenamento corre e si rilascia in pausa
     resumeWorkout();
     await pausa(10);
     assert.equal(richieste.length, 2, 'alla ripresa si richiede di nuovo');
+    endWorkout();
+    await pausa(10);
+    assert.equal(getWorkoutState().status, 'finished');
+    assert.equal(rilasci, 2, 'a fine allenamento lo schermo viene rilasciato');
+
+    // Nuovo allenamento: lo schermo si richiede e a reset/scarto si rilascia
+    prepara([statico({ defaultDuration: 5 })]);
+    await startWorkout();
+    await pausa(10);
+    assert.equal(richieste.length, 3, 'un nuovo allenamento richiede lo schermo');
     resetWorkoutState();
     await pausa(10);
-    assert.equal(rilasci, 2, 'a reset/scarto lo schermo viene rilasciato');
+    assert.equal(rilasci, 3, 'a reset/scarto lo schermo viene rilasciato');
 
     // Senza Wake Lock (browser vecchio) o con richiesta rifiutata non succede nulla
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { wakeLock: { request: async () => { throw new Error('NotAllowedError'); } } } });
