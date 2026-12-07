@@ -22,11 +22,11 @@
 		{
 			"id": "b_soia_secca",
 			"nome": "Bocconcini di Soia (secca)",
-			"kcal_per_100g": 331,
-			"prot_per_100g": 51.1,
-			"carb_per_100g": 15.4,
-			"fat_per_100g": 3.3,
-			"rif": "USDA FDC 2707451 (TVP secca), ricalcolata alla europea: C disponibili = 32.9 - fibra 17.5, kcal = 4P + 4C + 9G + 2·fibra. Meglio l'etichetta del prodotto usato"
+			"kcal_per_100g": 312,
+			"prot_per_100g": 47.0,
+			"carb_per_100g": 20.9,
+			"fat_per_100g": 1.2,
+			"rif": "BDA IEO bda.ieo.it, codice 702207 (soia, bistecca: proteine di soia testurizzate secche; fibra 17.5 g). Meglio l'etichetta del prodotto usato"
 		},
 		{
 			"id": "fagioli",
@@ -246,11 +246,11 @@
 		{
 			"id": "sardine_olio_sgocc",
 			"nome": "Sardine all'Olio (sgocciolate)",
-			"kcal_per_100g": 208,
-			"prot_per_100g": 24.6,
+			"kcal_per_100g": 198,
+			"prot_per_100g": 22.3,
 			"carb_per_100g": 0.0,
-			"fat_per_100g": 11.4,
-			"rif": "USDA FDC 175139 (sardine in olio, sgocciolate)"
+			"fat_per_100g": 12.1,
+			"rif": "BDA IEO bda.ieo.it, codice 100137 (sardine sott'olio, sgocciolate)"
 		},
 		{
 			"id": "seitan",
@@ -264,20 +264,22 @@
 		{
 			"id": "sgombro_olio_sgocc",
 			"nome": "Sgombro all'Olio EVO (sgocciolato)",
-			"kcal_per_100g": 214,
+			"kcal_per_100g": 201,
 			"fonte": "utente",
-			"prot_per_100g": 25.0,
-			"carb_per_100g": 0.0,
-			"fat_per_100g": 17.0
+			"prot_per_100g": 25.3,
+			"carb_per_100g": 1.0,
+			"fat_per_100g": 10.7,
+			"rif": "BDA IEO bda.ieo.it, codice 700384 (sgombro, filetti sott'olio; Fidanza 1989). Le etichette in commercio vanno da 156 a 414 kcal secondo la marca e se il valore è sgocciolato: se la marca usata è diversa, vale la sua etichetta"
 		},
 		{
 			"id": "tofu",
 			"nome": "Tofu (al naturale)",
-			"kcal_per_100g": 126,
+			"kcal_per_100g": 149,
 			"fonte": "utente",
-			"prot_per_100g": 12.0,
-			"carb_per_100g": 2.0,
-			"fat_per_100g": 7.0
+			"prot_per_100g": 16.0,
+			"carb_per_100g": 0.7,
+			"fat_per_100g": 9.0,
+			"rif": "Open Food Facts, etichetta EAN 8027890009830 (IN's Tofu al naturale; uguale a Coop, Decò, Primia). CREA non lo ha e la BDA riporta un vecchio valore USDA di tofu morbido (81 kcal)"
 		},
 		{
 			"id": "tonno_olio_sgocc",
@@ -343,6 +345,138 @@
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 0.3,
 			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121410"
+		},
+		{
+			"id": "zucchine",
+			"nome": "Zucchine (crude)",
+			"categoria": "verdura",
+			"kcal_per_100g": 16,
+			"prot_per_100g": 1.5,
+			"carb_per_100g": 1.7,
+			"fat_per_100g": 0.1,
+			"fibra_per_100g": 1.2,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005730"
+		},
+		{
+			"id": "lattuga",
+			"nome": "Lattuga (fresca)",
+			"categoria": "verdura",
+			"kcal_per_100g": 22,
+			"prot_per_100g": 1.8,
+			"carb_per_100g": 2.2,
+			"fat_per_100g": 0.4,
+			"fibra_per_100g": 1.5,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005410"
+		},
+		{
+			"id": "rucola",
+			"nome": "Rucola (fresca)",
+			"categoria": "verdura",
+			"kcal_per_100g": 30,
+			"prot_per_100g": 2.6,
+			"carb_per_100g": 3.9,
+			"fat_per_100g": 0.3,
+			"fibra_per_100g": 0.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005460"
+		},
+		{
+			"id": "spinaci",
+			"nome": "Spinaci (crudi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 35,
+			"prot_per_100g": 3.4,
+			"carb_per_100g": 2.9,
+			"fat_per_100g": 0.7,
+			"fibra_per_100g": 1.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005700"
+		},
+		{
+			"id": "broccoli",
+			"nome": "Broccoli (crudi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 33,
+			"prot_per_100g": 3.0,
+			"carb_per_100g": 3.1,
+			"fat_per_100g": 0.4,
+			"fibra_per_100g": 3.1,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005110"
+		},
+		{
+			"id": "finocchi",
+			"nome": "Finocchi (crudi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 15,
+			"prot_per_100g": 1.2,
+			"carb_per_100g": 1.5,
+			"fat_per_100g": 0.0,
+			"fibra_per_100g": 2.2,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005320"
+		},
+		{
+			"id": "carote",
+			"nome": "Carote (crude)",
+			"categoria": "verdura",
+			"kcal_per_100g": 41,
+			"prot_per_100g": 1.1,
+			"carb_per_100g": 7.6,
+			"fat_per_100g": 0.2,
+			"fibra_per_100g": 3.1,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005150"
+		},
+		{
+			"id": "peperoni",
+			"nome": "Peperoni (crudi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 26,
+			"prot_per_100g": 0.9,
+			"carb_per_100g": 4.2,
+			"fat_per_100g": 0.3,
+			"fibra_per_100g": 1.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005600"
+		},
+		{
+			"id": "melanzane",
+			"nome": "Melanzane (crude)",
+			"categoria": "verdura",
+			"kcal_per_100g": 23,
+			"prot_per_100g": 1.0,
+			"carb_per_100g": 2.6,
+			"fat_per_100g": 0.4,
+			"fibra_per_100g": 2.6,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005500"
+		},
+		{
+			"id": "fagiolini",
+			"nome": "Fagiolini (freschi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 24,
+			"prot_per_100g": 2.1,
+			"carb_per_100g": 2.4,
+			"fat_per_100g": 0.1,
+			"fibra_per_100g": 2.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004310"
+		},
+		{
+			"id": "cavolfiore",
+			"nome": "Cavolfiore (crudo)",
+			"categoria": "verdura",
+			"kcal_per_100g": 30,
+			"prot_per_100g": 3.2,
+			"carb_per_100g": 2.7,
+			"fat_per_100g": 0.2,
+			"fibra_per_100g": 2.4,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005160"
+		},
+		{
+			"id": "cetrioli",
+			"nome": "Cetrioli (freschi)",
+			"categoria": "verdura",
+			"kcal_per_100g": 16,
+			"prot_per_100g": 0.7,
+			"carb_per_100g": 1.8,
+			"fat_per_100g": 0.5,
+			"fibra_per_100g": 0.8,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005220"
 		}
 	]
 }
