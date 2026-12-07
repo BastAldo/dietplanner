@@ -3,6 +3,9 @@ import { processMealsWithMacros } from './calorieCalculator.js';
 import { resetWorkoutState } from './trainer.js';
 import { log } from '../utils/logger.js';
 
+export const DEFAULT_HUB_URL = 'https://itbiohacker.github.io/BiohackerHub/';
+const LEGACY_HUB_URL = 'https://itbiohacker.github.io/BiohackerHub/BiohackerHub/';
+
 let state = {
   rules: [],
   masterMealList: [],
@@ -15,7 +18,7 @@ let state = {
   biometricData: [],
   userProfile: {},
   userGoals: {},
-  contentHubUrl: 'https://itbiohacker.github.io/BiohackerHub/BiohackerHub/',
+  contentHubUrl: DEFAULT_HUB_URL,
   recipeBaseUrl: '',
   focusedDate: new Date(),
   debugMode: false,
@@ -185,11 +188,11 @@ export function loadStateFromLocalStorage() {
   const exercises = localStorage.getItem(LOCAL_STORAGE_KEY_EXERCISES);
 
   if (url) {
-      // Migration for existing users with the old, incorrect URL without the repo name
-      if (url === 'https://itbiohacker.github.io/BiohackerHub/') {
-          log('State', 'Migrating incorrect legacy hub URL.');
-          url = 'https://itbiohacker.github.io/BiohackerHub/BiohackerHub/';
-          localStorage.setItem(LOCAL_STORAGE_KEY_URL, url); // Correct it for the future
+      // L'hub è pubblicato alla radice di GitHub Pages: il vecchio indirizzo con /BiohackerHub/ ripetuto dà 404.
+      if (url === LEGACY_HUB_URL) {
+          log('State', 'Migrating legacy hub URL.');
+          url = DEFAULT_HUB_URL;
+          localStorage.setItem(LOCAL_STORAGE_KEY_URL, url);
       }
       state.contentHubUrl = url;
   }
@@ -204,6 +207,20 @@ export function loadStateFromLocalStorage() {
   if (ingredients) { try { state.masterIngredientList = JSON.parse(ingredients); } catch (e) { console.error("Error parsing masterIngredientList", e); state.masterIngredientList = []; } }
   if (meals) { try { state.masterMealList = JSON.parse(meals); } catch (e) { console.error("Error parsing masterMealList", e); state.masterMealList = []; } }
   if (exercises) { try { state.masterWorkoutList = JSON.parse(exercises); } catch (e) { console.error("Error parsing masterWorkoutList", e); state.masterWorkoutList = []; } }
+  refreshMealMacros();
+}
+
+// Ricalcola kcal e macro di tutti i pasti dagli ingredienti attuali e aggiorna i pasti già messi nel piano:
+// il piano ne conserva una copia, che altrimenti resterebbe con i valori di quando è stata inserita.
+export function refreshMealMacros() {
+  state.masterMealList = processMealsWithMacros(state.masterMealList, state.masterIngredientList);
+  const perId = new Map(state.masterMealList.map((m) => [m.id, m]));
+  for (const [slot, meal] of Object.entries(state.weeklyPlan)) {
+    if (!meal || typeof meal !== 'object') continue;
+    state.weeklyPlan[slot] = perId.has(meal.id)
+      ? { ...perId.get(meal.id) }
+      : processMealsWithMacros([meal], state.masterIngredientList)[0];
+  }
 }
 
 export function setAppState(backupData) {
@@ -211,14 +228,16 @@ export function setAppState(backupData) {
   state.weeklyPlan = backupData.weeklyPlan || {};
   state.weeklyWorkouts = backupData.weeklyWorkouts || {};
   state.workoutHistory = backupData.workoutHistory || {};
-  state.masterWorkoutTemplateList = backupData.masterWorkoutTemplateList || [];
-  state.contentHubUrl = backupData.contentHubUrl || 'https://itbiohacker.github.io/BiohackerHub/BiohackerHub/';
+  // I backup vecchi non hanno esercizi e schemi: in quel caso si tengono quelli presenti invece di cancellarli.
+  state.masterWorkoutTemplateList = backupData.masterWorkoutTemplateList ?? state.masterWorkoutTemplateList;
+  state.contentHubUrl = backupData.contentHubUrl || DEFAULT_HUB_URL;
   state.biometricData = backupData.biometricData || [];
   state.userProfile = backupData.userProfile || {};
   state.userGoals = backupData.userGoals || {};
   state.masterIngredientList = backupData.masterIngredientList || [];
   state.masterMealList = backupData.masterMealList || [];
-  state.masterWorkoutList = backupData.masterWorkoutList || [];
+  state.masterWorkoutList = backupData.masterWorkoutList ?? state.masterWorkoutList;
+  refreshMealMacros();
   saveStateToLocalStorage();
   localStorage.setItem(LOCAL_STORAGE_KEY_URL, state.contentHubUrl);
   notify();

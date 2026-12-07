@@ -6,6 +6,7 @@ import { renderCharts } from './charts.js';
 import { formatIngredientsSummary } from '../utils/formatters.js';
 import { fetchAndMergePackage } from '../api/configService.js';
 import { log } from '../utils/logger.js';
+import { escapeHtml } from '../utils/html.js';
 import { getState, setUiState } from '../core/state.js';
 import { openPackagePreviewModal } from './modals.js';
 import { ALL_MEAL_TYPES } from '../utils/constants.js';
@@ -122,10 +123,14 @@ export function renderGoalsPage(state) {
     document.getElementById('goals-biometrics-legend').textContent = UI_TEXT.GOALS_BIOMETRICS_LEGEND;
     document.getElementById('goal-calories-label').textContent = UI_TEXT.GOAL_CALORIES_LABEL;
     document.getElementById('goal-workouts-label').textContent = UI_TEXT.GOAL_WORKOUTS_LABEL;
+    document.getElementById('goal-tolerance-label').textContent = UI_TEXT.GOAL_TOLERANCE_LABEL;
+    document.getElementById('goal-protein-label').textContent = UI_TEXT.GOAL_PROTEIN_LABEL;
     document.getElementById('goal-weight-label').textContent = UI_TEXT.GOAL_WEIGHT_LABEL;
     document.getElementById('goals-save-btn').textContent = UI_TEXT.GOALS_SAVE_BTN;
     form.elements.avg_calories.value = state.userGoals.avg_calories || '';
     form.elements.num_workouts.value = state.userGoals.num_workouts || '';
+    form.elements.kcal_tolerance.value = state.userGoals.kcal_tolerance || '';
+    form.elements.min_protein.value = state.userGoals.min_protein || '';
     form.elements.target_weight.value = state.userGoals.target_weight || '';
 }
 
@@ -532,7 +537,7 @@ export async function renderExplorePage() {
 
   const allTags = [...new Set(packages.flatMap(p => p.tags || []))].sort();
   const tagsContainer = document.getElementById('explore-tags-container');
-  tagsContainer.innerHTML = `<button class="tag-filter-btn ${activeTags.length === 0 ? 'active' : ''}" data-tag="all">${UI_TEXT.EXPLORE_FILTER_ALL}</button>${allTags.map(tag => `<button class="tag-filter-btn ${activeTags.includes(tag) ? 'active' : ''}" data-tag="${tag}">${tag}</button>`).join('')}`;
+  tagsContainer.innerHTML = `<button class="tag-filter-btn ${activeTags.length === 0 ? 'active' : ''}" data-tag="all">${UI_TEXT.EXPLORE_FILTER_ALL}</button>${allTags.map(tag => `<button class="tag-filter-btn ${activeTags.includes(tag) ? 'active' : ''}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}`;
 
   const gridContainer = document.getElementById('explore-grid');
   if (filteredPackages.length === 0) {
@@ -540,13 +545,13 @@ export async function renderExplorePage() {
   } else {
     gridContainer.innerHTML = filteredPackages.map(pkg => `
       <div class="explore-card">
-        <img src="${new URL(pkg.image, pkg.url)}" alt="${pkg.title}" class="explore-card-image">
+        ${pkg.image ? `<img src="${escapeHtml(new URL(pkg.image, pkg.url))}" alt="${escapeHtml(pkg.title)}" class="explore-card-image" loading="lazy">` : ''}
         <div class="explore-card-body">
-          <h3>${pkg.title}</h3>
-          <p>${pkg.description}</p>
+          <h3>${escapeHtml(pkg.title)}</h3>
+          <p>${escapeHtml(pkg.description)}</p>
           <div class="explore-card-actions">
-            <button class="btn btn-secondary btn-preview-package" data-url="${pkg.url}">Anteprima</button>
-            <button class="btn btn-primary btn-add-package" data-url="${pkg.url}">${UI_TEXT.EXPLORE_ADD_TO_LIBRARY}</button>
+            <button class="btn btn-secondary btn-preview-package" data-url="${escapeHtml(pkg.url)}">Anteprima</button>
+            <button class="btn btn-primary btn-add-package" data-url="${escapeHtml(pkg.url)}">${UI_TEXT.EXPLORE_ADD_TO_LIBRARY}</button>
           </div>
         </div>
       </div>

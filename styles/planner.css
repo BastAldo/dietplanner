@@ -232,3 +232,11 @@
     #app-container { padding: 2rem; }
     .calendar-grid { grid-template-columns: repeat(7, 1fr); gap: 1rem; }
 }
+
+/* Confronto con gli obiettivi del giorno */
+.daily-target { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; font-size: 0.8rem; font-weight: bold; }
+.daily-target span { padding: 0.1rem 0.45rem; border-radius: 6px; white-space: nowrap; }
+.target-ok { color: #1b5e20; background: #a5d6a7; }
+.target-sotto { color: #e65100; background: #ffe0b2; }
+.target-sopra { color: #b71c1c; background: #ffcdd2; }
+.target-incompleto { color: #4e342e; background: #ffe082; }

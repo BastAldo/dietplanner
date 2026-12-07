@@ -17,9 +17,33 @@ const DISPOSITIVI = {
   mobile: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 };
 
+// Dati di prova SINTETICI (il repo è pubblico: niente dati personali veri). Pacchetto dieta da tests/fixtures/pacchetto,
+// piano della settimana corrente, profilo inventato, 30 pesate inventate.
 async function datiDiProva() {
-  const f = join(RADICE, 'tests', 'fixtures', 'localStorage.json');
-  try { return JSON.parse(await readFile(f, 'utf8')); } catch { return null; }
+  const leggi = async (f) => JSON.parse(await readFile(join(RADICE, 'tests', 'fixtures', 'pacchetto', f), 'utf8'));
+  const ingredienti = (await leggi('ingredienti.json')).ingredienti;
+  const pasti = (await leggi('pasti.json')).meals;
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const oggi = new Date();
+  const lunedi = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - ((oggi.getDay() + 6) % 7));
+  const piano = {};
+  const giornata = { Colazione: '15', 'Spuntino Mattutino': '21', Pranzo: '1', 'Spuntino Pomeridiano': '22', Cena: '24' };
+  for (let i = 0; i < 3; i++) {
+    const d = iso(new Date(lunedi.getFullYear(), lunedi.getMonth(), lunedi.getDate() + i));
+    for (const [tipo, id] of Object.entries(giornata)) piano[`${d}-${tipo}`] = pasti.find((m) => m.id === id);
+  }
+  const pesate = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - i * 2);
+    return { date: iso(d), weight: Math.round((80 + i * 0.15) * 10) / 10, bmi: 26, fatPercentage: 25, water: 50, muscleMass: 35 };
+  });
+  return {
+    healtyproUserIngredients: ingredienti,
+    healtyproUserMeals: pasti,
+    dynamicProtocolPlan: piano,
+    healtyproUserProfile: { firstName: 'Prova', lastName: 'Test', dateOfBirth: '1990-01-01', height: 175, gender: 'male' },
+    healtyproBiometricData: pesate,
+    healtyproUserGoals: { avg_calories: 1600, kcal_tolerance: 100, min_protein: 120, target_weight: 75 },
+  };
 }
 
 async function visita(browser, nome, opzioni, base, storage) {
@@ -35,10 +59,13 @@ async function visita(browser, nome, opzioni, base, storage) {
   }
   const page = await ctx.newPage();
   const errori = [];
+  const avvisi = [];
   let passo = 'avvio';
   page.on('pageerror', (e) => errori.push({ passo, tipo: 'eccezione', testo: e.message, stack: (e.stack || '').split('\n').slice(0, 4).join(' | ') }));
   page.on('console', (m) => { if (m.type() === 'error') errori.push({ passo, tipo: 'console', testo: m.text() }); });
-  page.on('requestfailed', (r) => errori.push({ passo, tipo: 'richiesta fallita', testo: `${r.url()} ${r.failure()?.errorText}` }));
+  // Le immagini di terzi (es. Unsplash nei manifest dell'hub) non dipendono dall'app: avviso, non errore.
+  const terzi = (r) => r.resourceType() === 'image' && !r.url().startsWith(base);
+  page.on('requestfailed', (r) => (terzi(r) ? avvisi : errori).push({ passo, tipo: 'richiesta fallita', testo: `${r.url()} ${r.failure()?.errorText}` }));
   page.on('response', (r) => { if (r.status() >= 400) errori.push({ passo, tipo: `HTTP ${r.status()}`, testo: r.url() }); });
 
   await page.goto(base, { waitUntil: 'networkidle' });
@@ -78,6 +105,7 @@ async function visita(browser, nome, opzioni, base, storage) {
     await page.screenshot({ path: join(OUT, `${nome}-${s}.png`), fullPage: true });
   }
   await ctx.close();
+  for (const a of avvisi) console.log(`  avviso [${nome}/${a.passo}] ${a.testo}`);
   return errori;
 }
 
@@ -86,7 +114,7 @@ const server = await avvia(0);
 const base = `http://127.0.0.1:${server.address().port}${PREFISSO}`;
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const storage = CON_DATI ? await datiDiProva() : null;
-if (CON_DATI && !storage) console.log('ATTENZIONE: tests/fixtures/localStorage.json mancante, giro senza dati');
+
 const report = {};
 try {
   for (const [nome, opz] of Object.entries(DISPOSITIVI)) report[nome] = await visita(browser, `${CON_DATI ? 'dati-' : ''}${nome}`, opz, base, storage);

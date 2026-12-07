@@ -2,6 +2,8 @@ import { MEAL_TYPES, WEEK_STARTS_ON_MONDAY, DAYS, WORKOUT_SLOT_ID, OPTIONAL_MEAL
 import { UI_TEXT } from '../config/uiText.js';
 import { renderIcon } from './icons.js';
 import { formatIngredientsSummary } from '../utils/formatters.js';
+import { dayMeals as getDayMeals, sumMeals, evaluateDay } from '../core/dayTotals.js';
+import { escapeHtml } from '../utils/html.js';
 
 let plannerWeekChart = null;
 
@@ -71,42 +73,37 @@ function getActiveMealSlots(userProfile) {
   return activeMealSlots;
 }
 
-function calculateDailyMacros(isoDate, weeklyPlan, userProfile) {
-  let minC = 0, maxC = 0, minP = 0, maxP = 0, minF = 0, maxF = 0, minK = 0, maxK = 0;
-  const activeMealSlots = getActiveMealSlots(userProfile);
-  
-  activeMealSlots.forEach(type => {
-    const meal = weeklyPlan[`${isoDate}-${type}`];
-    if (meal && typeof meal.calories_min === 'number') {
-      minK += (Number(meal.calories_min) || 0);
-      maxK += (Number(meal.calories_max) || minK);
-      minP += (Number(meal.prot_min) || 0);
-      maxP += (Number(meal.prot_max) || minP);
-      minC += (Number(meal.carb_min) || 0);
-      maxC += (Number(meal.carb_max) || minC);
-      minF += (Number(meal.fat_min) || 0);
-      maxF += (Number(meal.fat_max) || minF);
-    }
-  });
-
-  // Correzione: se maxK è 0 ma minK è > 0 (vecchi dati), maxK = minK
-  if (maxK === 0 && minK > 0) maxK = minK;
-  if (maxP === 0 && minP > 0) maxP = minP;
-  if (maxC === 0 && minC > 0) maxC = minC;
-  if (maxF === 0 && minF > 0) maxF = minF;
-
+// Totali del giorno (core/dayTotals.js) e confronto con gli obiettivi dell'utente.
+function calculateDailyMacros(isoDate, weeklyPlan, userProfile, userGoals = {}) {
+  const tot = sumMeals(getDayMeals(isoDate, weeklyPlan, getActiveMealSlots(userProfile)));
+  const [minK, maxK] = tot.calories;
   let calString = '';
   if (minK > 0 || maxK > 0) {
     calString = minK === maxK ? `${UI_TEXT.KCAL_LABEL}: ${minK}` : `${UI_TEXT.KCAL_LABEL}: ${minK} - ${maxK}`;
   }
-
-  let macroString = [
-    formatMacroRange(minP, maxP, 'P'),
-    formatMacroRange(minC, maxC, 'C'),
-    formatMacroRange(minF, maxF, 'F')
+  const macroString = [
+    formatMacroRange(tot.prot[0], tot.prot[1], 'P'),
+    formatMacroRange(tot.carb[0], tot.carb[1], 'C'),
+    formatMacroRange(tot.fat[0], tot.fat[1], 'F')
   ].filter(Boolean).join(' | ');
+  return { calString, macroString, targetHTML: formatTargetStatus(tot, userGoals) };
+}
 
-  return { calString, macroString };
+// Riga "obiettivo": scarto in kcal e proteine rispetto a Obiettivi; avviso se un pasto ha dati mancanti.
+function formatTargetStatus(tot, goals) {
+  if (!tot.pasti) return '';
+  const e = evaluateDay(tot, goals);
+  const parti = [];
+  if (e.kcal) {
+    const segno = e.kcalDelta > 0 ? '+' : '';
+    parti.push(`<span class="target-${e.kcal}" title="Obiettivo ${goals.avg_calories} kcal">${e.kcal === 'ok' ? '✓' : '✗'} ${segno}${e.kcalDelta} kcal</span>`);
+  }
+  if (e.prot) {
+    const segno = e.protDelta > 0 ? '+' : '';
+    parti.push(`<span class="target-${e.prot}" title="Minimo ${goals.min_protein} g di proteine">${e.prot === 'ok' ? '✓' : '✗'} P ${segno}${e.protDelta} g</span>`);
+  }
+  if (tot.incompleto) parti.push(`<span class="target-incompleto" title="Un pasto ha ingredienti senza dati: il totale è sottostimato">⚠ dati mancanti</span>`);
+  return parti.length ? `<div class="daily-target">${parti.join(' ')}</div>` : '';
 }
 
 function getRecipeButtonHTML(meal, state) {
@@ -150,21 +147,7 @@ function renderPlannerWeekChart(state, weekStart) {
     date.setDate(date.getDate() + i);
     plannerLabels.push(date.toLocaleDateString('it-IT', { weekday: 'short' }));
     const isoDate = toISODateString(date);
-    let min = 0, max = 0;
-    
-    activeMealSlots.forEach(type => {
-      const meal = state.weeklyPlan[`${isoDate}-${type}`];
-      // --- BUG FIX ---
-      // Aggiunto controllo 'typeof number' per allineare la logica a calculateDailyMacros
-      // e prevenire che pasti senza calorie (undefined) vengano contati come 0.
-      if (meal && typeof meal.calories_min === 'number') {
-        const minCals = Number(meal.calories_min) || 0;
-        const maxCals = Number(meal.calories_max) || minCals;
-        min += minCals;
-        max += maxCals;
-      }
-      // --- FINE BUG FIX ---
-    });
+    const [min, max] = sumMeals(getDayMeals(isoDate, state.weeklyPlan, activeMealSlots)).calories;
     plannerDataMin.push(min);
     plannerDataMax.push(max);
   }
@@ -187,6 +170,16 @@ function renderPlannerWeekChart(state, weekStart) {
       tension: 0.1
     }
   ];
+  if (state.userGoals && state.userGoals.avg_calories > 0) {
+    plannerDatasets.push({
+      label: `Obiettivo (${state.userGoals.avg_calories} kcal)`,
+      data: plannerLabels.map(() => state.userGoals.avg_calories),
+      borderColor: 'rgba(102, 187, 106, 0.9)',
+      borderWidth: 2,
+      pointRadius: 0,
+      fill: false
+    });
+  }
 
   const ctx = document.getElementById('planner-week-chart-canvas').getContext('2d');
   plannerWeekChart = new Chart(ctx, {
@@ -206,6 +199,8 @@ function renderPlannerWeekChart(state, weekStart) {
       },
       scales: {
         y: {
+          beginAtZero: true,
+          suggestedMax: 500,
           ticks: { color: '#aaa' },
           grid: { color: 'rgba(255, 255, 255, 0.1)' }
         },
@@ -221,7 +216,7 @@ function renderPlannerWeekChart(state, weekStart) {
 function renderTodayWidget(state, todayISO) {
   const widget = document.getElementById('today-widget');
   const { userProfile, weeklyPlan, weeklyWorkouts } = state;
-  const dailyMacros = calculateDailyMacros(todayISO, weeklyPlan, userProfile);
+  const dailyMacros = calculateDailyMacros(todayISO, weeklyPlan, userProfile, state.userGoals);
   
   const activeMealSlots = getActiveMealSlots(userProfile);
   const dayMeals = activeMealSlots.map(type => ({ type, meal: weeklyPlan[`${todayISO}-${type}`] })).filter(item => item.meal);
@@ -229,7 +224,7 @@ function renderTodayWidget(state, todayISO) {
 
   let mealsHtml = dayMeals.map(item => `
     <div class="today-meal-item">
-      <span><strong>${item.type}:</strong> ${item.meal.nomePasto}</span>
+      <span><strong>${item.type}:</strong> ${escapeHtml(item.meal.nomePasto)}</span>
       <span class="today-meal-stats">${formatMealStats(item.meal)}</span>
     </div>
   `).join('');
@@ -247,6 +242,7 @@ function renderTodayWidget(state, todayISO) {
       <div class="today-widget-totals">
         <span>${dailyMacros.calString}</span>
         <span class="daily-macros">${dailyMacros.macroString}</span>
+        ${dailyMacros.targetHTML}
       </div>
     </div>
     <div class="today-widget-body">
@@ -267,10 +263,10 @@ function renderCalendarView(state, weekStart) {
     dayDate.setDate(dayDate.getDate() + i);
     const dayName = DAYS[i];
     const isoDate = toISODateString(dayDate);
-    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile);
+    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals);
     const workoutList = weeklyWorkouts[`${isoDate}-${WORKOUT_SLOT_ID}`];
 
-    let summaryHTML = `<div class="daily-calories">${dailyMacros.calString}</div><div class="daily-macros">${dailyMacros.macroString}</div>`;
+    let summaryHTML = `<div class="daily-calories">${dailyMacros.calString}</div><div class="daily-macros">${dailyMacros.macroString}</div>${dailyMacros.targetHTML}`;
     let workoutButtonHTML = '';
 
     if (workoutList && workoutList.length > 0) {
@@ -309,7 +305,7 @@ function renderLogView(state, weekStart) {
     const activeMealSlots = getActiveMealSlots(userProfile);
     const dayMeals = activeMealSlots.map(type => ({ type, meal: weeklyPlan[`${isoDate}-${type}`] })).filter(item => item.meal);
     const completedWorkouts = workoutHistory[isoDate] || [];
-    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile);
+    const dailyMacros = calculateDailyMacros(isoDate, weeklyPlan, userProfile, state.userGoals);
 
     if (dayMeals.length > 0 || completedWorkouts.length > 0) {
       hasContent = true;
@@ -317,7 +313,7 @@ function renderLogView(state, weekStart) {
       dayLogHTML += `
         <div class="log-day-header">
           <h3>${formatFullDate(isoDate)}</h3>
-          <span class="log-day__total-calories">${dailyMacros.calString} | ${dailyMacros.macroString}</span>
+          <span class="log-day__total-calories">${dailyMacros.calString} | ${dailyMacros.macroString}${dailyMacros.targetHTML}</span>
         </div>
         <div class="log-day-body">
       `;
@@ -328,7 +324,7 @@ function renderLogView(state, weekStart) {
             <div class="log-item__name">
               <div>
                 <strong>${item.type}:</strong>
-                <span>${item.meal.nomePasto}</span>
+                <span>${escapeHtml(item.meal.nomePasto)}</span>
                 <div class="log-item-details">${formatIngredientsSummary(item.meal)}</div>
               </div>
               ${getRecipeButtonHTML(item.meal, state)}

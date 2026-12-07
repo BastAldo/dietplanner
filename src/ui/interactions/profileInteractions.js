@@ -72,7 +72,9 @@ async function handleSaveBackup() {
     userProfile: state.userProfile,
     userGoals: state.userGoals,
     masterIngredientList: state.masterIngredientList,
-    masterMealList: state.masterMealList
+    masterMealList: state.masterMealList,
+    masterWorkoutList: state.masterWorkoutList,
+    masterWorkoutTemplateList: state.masterWorkoutTemplateList
   };
   const fileName = 'healtypro_backup.txt';
   const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'text/plain' });

@@ -9,6 +9,8 @@ function handleGoalsForm(e) {
   const formData = new FormData(e.target);
   const goals = {
     avg_calories: parseInt(formData.get('avg_calories'), 10) || 0,
+    kcal_tolerance: parseInt(formData.get('kcal_tolerance'), 10) || 100,
+    min_protein: parseInt(formData.get('min_protein'), 10) || 0,
     num_workouts: parseInt(formData.get('num_workouts'), 10) || 0,
     target_weight: parseFloat(formData.get('target_weight')) || 0,
   };
