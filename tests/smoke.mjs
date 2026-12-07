@@ -120,6 +120,35 @@ async function visita(browser, nome, opzioni, base, storage) {
   return errori;
 }
 
+// Percorsi utente: sequenze di azioni che in passato hanno rotto l'app.
+const PERCORSI = {
+  // App vuota → Grafici → due pesate → Grafici: i canvas sparivano e l'app andava in errore.
+  'prima pesata': async (page) => {
+    await page.click('#nav-charts'); await page.waitForTimeout(200);
+    await page.click('#nav-progress'); await page.waitForTimeout(200);
+    for (const [d, w] of [['2026-12-01', '97'], ['2026-12-07', '96.5']]) {
+      await page.fill('#bio-date', d); await page.fill('#bio-weight', w);
+      await page.click('#biometrics-form button[type=submit]'); await page.waitForTimeout(200);
+    }
+    await page.click('#nav-charts'); await page.waitForTimeout(400);
+    if (!(await page.locator('#biometrics-chart-canvas').count())) throw new Error('canvas del peso sparito');
+  },
+};
+
+async function percorsi(browser, base) {
+  const errori = [];
+  for (const [nome, fn] of Object.entries(PERCORSI)) {
+    const ctx = await browser.newContext({ ...DISPOSITIVI.desktop, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errori.push({ passo: nome, tipo: 'eccezione', testo: e.message }));
+    page.on('console', (m) => { if (m.type() === 'error') errori.push({ passo: nome, tipo: 'console', testo: m.text() }); });
+    await page.goto(base, { waitUntil: 'networkidle' });
+    try { await fn(page); } catch (e) { errori.push({ passo: nome, tipo: 'percorso fallito', testo: e.message.split('\n')[0] }); }
+    await ctx.close();
+  }
+  return errori;
+}
+
 await mkdir(OUT, { recursive: true });
 const server = await avvia(0);
 const base = `http://127.0.0.1:${server.address().port}${PREFISSO}`;
@@ -129,6 +158,7 @@ const storage = CON_DATI ? await datiDiProva() : null;
 const report = {};
 try {
   for (const [nome, opz] of Object.entries(DISPOSITIVI)) report[nome] = await visita(browser, `${CON_DATI ? 'dati-' : ''}${nome}`, opz, base, storage);
+  if (!CON_DATI) report.percorsi = await percorsi(browser, base);
 } finally {
   await browser.close();
   server.close();

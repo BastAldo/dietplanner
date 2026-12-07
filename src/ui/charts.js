@@ -145,9 +145,13 @@ export function renderCharts() {
     updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData);
     renderBiometricSelector(selectedBiometric);
 
-    if (fullData.length === 0) {
+    // Senza dati si nasconde il contenitore (prima veniva sostituito e i canvas sparivano:
+    // alla prima pesata i grafici andavano in errore).
+    const vuoto = fullData.length === 0;
+    document.getElementById('charts-container').classList.toggle('hidden', vuoto);
+    document.getElementById('charts-empty').classList.toggle('hidden', !vuoto);
+    if (vuoto) {
         document.getElementById('charts-summary-stats').innerHTML = '';
-        document.getElementById('charts-container').innerHTML = '<p class="placeholder-text">Nessun dato biometrico disponibile. Aggiungi dati nella sezione "Progressi".</p>';
         return;
     }
 
