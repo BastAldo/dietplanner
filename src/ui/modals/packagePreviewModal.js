@@ -1,5 +1,6 @@
 import { fetchAndMergePackage } from '../../api/configService.js';
 import { log } from '../../utils/logger.js';
+import { escapeHtml } from '../../utils/html.js';
 
 async function fetchJson(url) {
   try {
@@ -12,13 +13,14 @@ async function fetchJson(url) {
   }
 }
 
-function renderPreviewList(title, items, key) {
-  if (!items || items.length === 0) return '';
+// Esportata per i test. I nomi arrivano da un hub scelto dall'utente: vanno scritti come testo, mai come HTML.
+export function renderPreviewList(title, items, key) {
+  if (!Array.isArray(items) || items.length === 0) return '';
   return `
     <div class="preview-section">
-      <h4>${title} (${items.length})</h4>
+      <h4>${escapeHtml(title)} (${items.length})</h4>
       <ul class="preview-list">
-        ${items.map(item => `<li>${item[key]}</li>`).join('')}
+        ${items.map(item => `<li>${escapeHtml(item?.[key])}</li>`).join('')}
       </ul>
     </div>
   `;

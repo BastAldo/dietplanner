@@ -1,4 +1,5 @@
 import { getState } from '../core/state.js';
+import { escapeHtml } from './html.js';
 
 function formatMealCalories(meal) {
   if (!meal || typeof meal.calories_min !== 'number') return '';
@@ -82,7 +83,7 @@ export function formatIngredients(meal) {
 
   let html = '';
   if (summary) {
-    html += `<div class="meal-item-details">${summary}</div>`;
+    html += `<div class="meal-item-details">${escapeHtml(summary)}</div>`;
   }
   
   const stats = [calories, macros].filter(Boolean).join(' | ');

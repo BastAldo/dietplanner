@@ -1,5 +1,6 @@
-import { LOCAL_STORAGE_KEY_PLAN, LOCAL_STORAGE_KEY_URL, MEAL_TYPES, LOCAL_STORAGE_KEY_BIOMETRICS, LOCAL_STORAGE_KEY_PROFILE, LOCAL_STORAGE_KEY_WORKOUTS, WORKOUT_SLOT_ID, LOCAL_STORAGE_KEY_WORKOUT_HISTORY, LOCAL_STORAGE_KEY_GOALS, LOCAL_STORAGE_KEY_INGREDIENTS, LOCAL_STORAGE_KEY_MEALS, LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES, LOCAL_STORAGE_KEY_EXERCISES } from '../utils/constants.js';
+import { LOCAL_STORAGE_KEY_PLAN, LOCAL_STORAGE_KEY_URL, ALL_MEAL_TYPES, LOCAL_STORAGE_KEY_BIOMETRICS, LOCAL_STORAGE_KEY_PROFILE, LOCAL_STORAGE_KEY_WORKOUTS, WORKOUT_SLOT_ID, LOCAL_STORAGE_KEY_WORKOUT_HISTORY, LOCAL_STORAGE_KEY_GOALS, LOCAL_STORAGE_KEY_INGREDIENTS, LOCAL_STORAGE_KEY_MEALS, LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES, LOCAL_STORAGE_KEY_EXERCISES } from '../utils/constants.js';
 import { processMealsWithMacros } from './calorieCalculator.js';
+import { calculateWorkoutCalories } from './calculations.js';
 import { resetWorkoutState } from './trainer.js';
 import { log } from '../utils/logger.js';
 
@@ -96,6 +97,23 @@ export function toggleDebugMode() {
   console.log(`%cDebug mode is now ${state.debugMode ? 'ON' : 'OFF'}`, 'color: white; background-color: #ef5350; padding: 4px; border-radius: 4px;');
 }
 
+// Inserisce l'elemento o sostituisce quello con lo stesso id (vincono i dati in arrivo). Le etichette si sommano
+// senza doppioni: restano i tag `pkg:` degli altri pacchetti e quelle dell'utente, e si aggiunge il tag del pacchetto.
+function upsertWithTags(list, item, packageTag) {
+  const index = list.findIndex(existing => existing.id === item.id);
+  const tags = [
+    ...(index > -1 ? list[index].etichette || [] : []),
+    ...(item.etichette || []),
+    ...(packageTag ? [packageTag] : [])
+  ];
+  if (tags.length) item.etichette = [...new Set(tags)];
+  if (index > -1) {
+    list[index] = item;
+  } else {
+    list.push(item);
+  }
+}
+
 export function setPlannerConfig(config, sourceId) {
   log('State', 'Merging new planner config', { sourceId });
   state.rules = config.rules || [];
@@ -105,49 +123,11 @@ export function setPlannerConfig(config, sourceId) {
   
   const packageTag = sourceId ? `pkg:${sourceId}` : null; // Create tag
 
-  ingredients.forEach(ing => {
-    if (packageTag) { // Add tag to the incoming item
-      ing.etichette = [...(ing.etichette || []), packageTag];
-    }
-    const index = state.masterIngredientList.findIndex(existing => existing.id === ing.id);
-    if (index > -1) {
-      // Update existing ingredient
-      state.masterIngredientList[index] = ing;
-    } else {
-      // Add new ingredient
-      state.masterIngredientList.push(ing);
-    }
-  });
+  ingredients.forEach(ing => upsertWithTags(state.masterIngredientList, ing, packageTag));
+  meals.forEach(meal => upsertWithTags(state.masterMealList, meal, packageTag));
+  exercises.forEach(ex => upsertWithTags(state.masterWorkoutList, ex, packageTag));
 
-  meals.forEach(meal => {
-    if (packageTag) { // Add tag to the incoming item
-      meal.etichette = [...(meal.etichette || []), packageTag];
-    }
-    const index = state.masterMealList.findIndex(existing => existing.id === meal.id);
-    if (index > -1) {
-      // Update existing meal
-      state.masterMealList[index] = meal;
-    } else {
-      // Add new meal
-      state.masterMealList.push(meal);
-    }
-  });
-
-  exercises.forEach(ex => {
-    if (packageTag) { // Add tag to the incoming item
-      ex.etichette = [...(ex.etichette || []), packageTag];
-    }
-    const index = state.masterWorkoutList.findIndex(existing => existing.id === ex.id);
-    if (index > -1) {
-      // Update existing exercise
-      state.masterWorkoutList[index] = ex;
-    } else {
-      // Add new exercise
-      state.masterWorkoutList.push(ex);
-    }
-  });
-
-  state.masterMealList = processMealsWithMacros(state.masterMealList, state.masterIngredientList);
+  refreshMealMacros(); // anche le copie dei pasti già messe nel piano
   saveStateToLocalStorage();
   notify();
 }
@@ -155,58 +135,100 @@ export function setPlannerConfig(config, sourceId) {
 export function setContentHubUrl(url) {
   log('State', 'Setting new Content Hub URL', { url });
   state.contentHubUrl = url;
-  localStorage.setItem(LOCAL_STORAGE_KEY_URL, url);
+  storageSet(LOCAL_STORAGE_KEY_URL, url);
   notify();
 }
 
+// localStorage può lanciare (navigazione privata, cookie bloccati, quota piena): l'app deve restare in piedi.
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (e) {
+    console.error(`Lettura di ${key} non riuscita`, e);
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch (e) {
+    console.error(`Salvataggio di ${key} non riuscito`, e);
+    return false;
+  }
+}
+
+// Salva ogni chiave per conto suo, così una che non entra (quota) non impedisce di salvare le altre.
+// Restituisce true se è stato salvato tutto; altrimenti avvisa con l'evento 'storageError' ({ detail: { keys } }).
 export function saveStateToLocalStorage() {
   log('State', 'Saving all application state to localStorage');
-  localStorage.setItem(LOCAL_STORAGE_KEY_PLAN, JSON.stringify(state.weeklyPlan));
-  localStorage.setItem(LOCAL_STORAGE_KEY_WORKOUTS, JSON.stringify(state.weeklyWorkouts));
-  localStorage.setItem(LOCAL_STORAGE_KEY_WORKOUT_HISTORY, JSON.stringify(state.workoutHistory));
-  localStorage.setItem(LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES, JSON.stringify(state.masterWorkoutTemplateList));
-  localStorage.setItem(LOCAL_STORAGE_KEY_BIOMETRICS, JSON.stringify(state.biometricData));
-  localStorage.setItem(LOCAL_STORAGE_KEY_PROFILE, JSON.stringify(state.userProfile));
-  localStorage.setItem(LOCAL_STORAGE_KEY_GOALS, JSON.stringify(state.userGoals));
-  localStorage.setItem(LOCAL_STORAGE_KEY_INGREDIENTS, JSON.stringify(state.masterIngredientList));
-  localStorage.setItem(LOCAL_STORAGE_KEY_MEALS, JSON.stringify(state.masterMealList));
-  localStorage.setItem(LOCAL_STORAGE_KEY_EXERCISES, JSON.stringify(state.masterWorkoutList));
+  const failed = [
+    [LOCAL_STORAGE_KEY_PLAN, state.weeklyPlan],
+    [LOCAL_STORAGE_KEY_WORKOUTS, state.weeklyWorkouts],
+    [LOCAL_STORAGE_KEY_WORKOUT_HISTORY, state.workoutHistory],
+    [LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES, state.masterWorkoutTemplateList],
+    [LOCAL_STORAGE_KEY_BIOMETRICS, state.biometricData],
+    [LOCAL_STORAGE_KEY_PROFILE, state.userProfile],
+    [LOCAL_STORAGE_KEY_GOALS, state.userGoals],
+    [LOCAL_STORAGE_KEY_INGREDIENTS, state.masterIngredientList],
+    [LOCAL_STORAGE_KEY_MEALS, state.masterMealList],
+    [LOCAL_STORAGE_KEY_EXERCISES, state.masterWorkoutList]
+  ].filter(([key, value]) => !storageSet(key, JSON.stringify(value))).map(([key]) => key);
+  if (failed.length > 0) {
+    document.dispatchEvent(new CustomEvent('storageError', { detail: { keys: failed } }));
+  }
+  return failed.length === 0;
+}
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const AS_OBJECT = { isValid: isPlainObject, empty: () => ({}) };
+const AS_LIST = { isValid: Array.isArray, empty: () => [] };
+
+// Legge e interpreta una chiave. Se manca restituisce undefined (si tiene il valore iniziale); se è illeggibile
+// o di tipo sbagliato (JSON valido ma non oggetto/lista, come la stringa 'null') restituisce un valore vuoto.
+function readStored(key, name, type) {
+  const raw = storageGet(key);
+  if (!raw) return undefined;
+  try {
+    const value = JSON.parse(raw);
+    if (type.isValid(value)) return value;
+    console.error(`Wrong type for ${name}`, value);
+  } catch (e) {
+    console.error(`Error parsing ${name}`, e);
+  }
+  return type.empty();
 }
 
 export function loadStateFromLocalStorage() {
   log('State', 'Loading all application state from localStorage');
-  const plan = localStorage.getItem(LOCAL_STORAGE_KEY_PLAN);
-  const workouts = localStorage.getItem(LOCAL_STORAGE_KEY_WORKOUTS);
-  const history = localStorage.getItem(LOCAL_STORAGE_KEY_WORKOUT_HISTORY);
-  const templates = localStorage.getItem(LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES);
-  let url = localStorage.getItem(LOCAL_STORAGE_KEY_URL);
-  const biometrics = localStorage.getItem(LOCAL_STORAGE_KEY_BIOMETRICS);
-  const profile = localStorage.getItem(LOCAL_STORAGE_KEY_PROFILE);
-  const goals = localStorage.getItem(LOCAL_STORAGE_KEY_GOALS);
-  const ingredients = localStorage.getItem(LOCAL_STORAGE_KEY_INGREDIENTS);
-  const meals = localStorage.getItem(LOCAL_STORAGE_KEY_MEALS);
-  const exercises = localStorage.getItem(LOCAL_STORAGE_KEY_EXERCISES);
+  let url = storageGet(LOCAL_STORAGE_KEY_URL);
 
   if (url) {
       // L'hub è pubblicato alla radice di GitHub Pages: il vecchio indirizzo con /BiohackerHub/ ripetuto dà 404.
       if (url === LEGACY_HUB_URL) {
           log('State', 'Migrating legacy hub URL.');
           url = DEFAULT_HUB_URL;
-          localStorage.setItem(LOCAL_STORAGE_KEY_URL, url);
+          storageSet(LOCAL_STORAGE_KEY_URL, url);
       }
       state.contentHubUrl = url;
   }
 
-  if (plan) { try { state.weeklyPlan = JSON.parse(plan); } catch (e) { console.error("Error parsing weeklyPlan", e); state.weeklyPlan = {}; } }
-  if (workouts) { try { state.weeklyWorkouts = JSON.parse(workouts); } catch (e) { console.error("Error parsing weeklyWorkouts", e); state.weeklyWorkouts = {}; } }
-  if (history) { try { state.workoutHistory = JSON.parse(history); } catch (e) { console.error("Error parsing workoutHistory", e); state.workoutHistory = {}; } }
-  if (templates) { try { state.masterWorkoutTemplateList = JSON.parse(templates); } catch (e) { console.error("Error parsing masterWorkoutTemplateList", e); state.masterWorkoutTemplateList = []; } }
-  if (biometrics) { try { state.biometricData = JSON.parse(biometrics); } catch (e) { console.error("Error parsing biometricData", e); state.biometricData = []; } }
-  if (profile) { try { state.userProfile = JSON.parse(profile); } catch (e) { console.error("Error parsing userProfile", e); state.userProfile = {}; } }
-  if (goals) { try { state.userGoals = JSON.parse(goals); } catch (e) { console.error("Error parsing userGoals", e); state.userGoals = {}; } }
-  if (ingredients) { try { state.masterIngredientList = JSON.parse(ingredients); } catch (e) { console.error("Error parsing masterIngredientList", e); state.masterIngredientList = []; } }
-  if (meals) { try { state.masterMealList = JSON.parse(meals); } catch (e) { console.error("Error parsing masterMealList", e); state.masterMealList = []; } }
-  if (exercises) { try { state.masterWorkoutList = JSON.parse(exercises); } catch (e) { console.error("Error parsing masterWorkoutList", e); state.masterWorkoutList = []; } }
+  [
+    ['weeklyPlan', LOCAL_STORAGE_KEY_PLAN, AS_OBJECT],
+    ['weeklyWorkouts', LOCAL_STORAGE_KEY_WORKOUTS, AS_OBJECT],
+    ['workoutHistory', LOCAL_STORAGE_KEY_WORKOUT_HISTORY, AS_OBJECT],
+    ['masterWorkoutTemplateList', LOCAL_STORAGE_KEY_WORKOUT_TEMPLATES, AS_LIST],
+    ['biometricData', LOCAL_STORAGE_KEY_BIOMETRICS, AS_LIST],
+    ['userProfile', LOCAL_STORAGE_KEY_PROFILE, AS_OBJECT],
+    ['userGoals', LOCAL_STORAGE_KEY_GOALS, AS_OBJECT],
+    ['masterIngredientList', LOCAL_STORAGE_KEY_INGREDIENTS, AS_LIST],
+    ['masterMealList', LOCAL_STORAGE_KEY_MEALS, AS_LIST],
+    ['masterWorkoutList', LOCAL_STORAGE_KEY_EXERCISES, AS_LIST]
+  ].forEach(([field, key, type]) => {
+    const value = readStored(key, field, type);
+    if (value !== undefined) state[field] = value;
+  });
   refreshMealMacros();
 }
 
@@ -239,7 +261,7 @@ export function setAppState(backupData) {
   state.masterWorkoutList = backupData.masterWorkoutList ?? state.masterWorkoutList;
   refreshMealMacros();
   saveStateToLocalStorage();
-  localStorage.setItem(LOCAL_STORAGE_KEY_URL, state.contentHubUrl);
+  storageSet(LOCAL_STORAGE_KEY_URL, state.contentHubUrl);
   notify();
 }
 
@@ -317,7 +339,7 @@ export function deleteIngredient(ingredientId) {
 export function addMeal(mealData) {
   log('State', 'Adding new meal', { mealData });
   state.masterMealList.push(mealData);
-  state.masterMealList = processMealsWithMacros(state.masterMealList, state.masterIngredientList);
+  refreshMealMacros(); // anche le copie dei pasti già messe nel piano
   state.masterMealList.sort((a,b) => a.nomePasto.localeCompare(b.nomePasto));
   saveStateToLocalStorage();
   notify();
@@ -328,7 +350,7 @@ export function updateMeal(mealId, updatedData) {
   const index = state.masterMealList.findIndex(m => m.id === mealId);
   if (index > -1) {
     state.masterMealList[index] = { ...state.masterMealList[index], ...updatedData };
-    state.masterMealList = processMealsWithMacros(state.masterMealList, state.masterIngredientList);
+    refreshMealMacros(); // anche le copie dei pasti già messe nel piano
     state.masterMealList.sort((a,b) => a.nomePasto.localeCompare(b.nomePasto));
     saveStateToLocalStorage();
     notify();
@@ -508,7 +530,7 @@ export function resetCurrentWeek() {
       date.setDate(date.getDate() + i);
       const isoDate = toISODateString(date);
 
-      MEAL_TYPES.forEach(mealType => {
+      ALL_MEAL_TYPES.forEach(mealType => {
           const slotId = `${isoDate}-${mealType}`;
           if (state.weeklyPlan[slotId]) {
               delete state.weeklyPlan[slotId];
@@ -620,6 +642,12 @@ export function updateExerciseSetsInHistory(date, startTime, exerciseInstanceId,
   const exerciseTonnage = newSetsData.reduce((acc, set) => acc + ((set.reps || 0) * (set.weight || 0)), 0);
   workout.exercises[exerciseIndex].tonnage = exerciseTonnage;
   workout.totalTonnage = workout.exercises.reduce((acc, ex) => acc + (ex.tonnage || 0), 0);
+  // Per gli esercizi senza cronometro le kcal sono stimate dalle ripetizioni: si ricalcolano come alla fine
+  // dell'allenamento (peso più recente; biometricData è ordinato dal più recente).
+  const latestWeight = state.biometricData[0]?.weight;
+  if (latestWeight) {
+    workout.totalCaloriesBurned = calculateWorkoutCalories(workout, state.userProfile, latestWeight);
+  }
   saveStateToLocalStorage();
   notify();
 }
@@ -639,12 +667,12 @@ export function copyPreviousWeek() {
     destDate.setDate(destDate.getDate() + i);
     const destISO = toISODateString(destDate);
 
-    MEAL_TYPES.forEach(mealType => {
+    ALL_MEAL_TYPES.forEach(mealType => {
       const sourceSlotId = `${sourceISO}-${mealType}`;
       const destSlotId = `${destISO}-${mealType}`;
       const mealObject = state.weeklyPlan[sourceSlotId];
       if (mealObject) {
-        state.weeklyPlan[destSlotId] = { ...meal };
+        state.weeklyPlan[destSlotId] = { ...mealObject };
       } else {
         delete state.weeklyPlan[destSlotId];
       }

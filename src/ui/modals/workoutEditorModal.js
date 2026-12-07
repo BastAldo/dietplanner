@@ -7,10 +7,11 @@ import { openWorkoutSelectionModal } from './selectionModal.js';
 import { openExerciseEditorModal } from './exerciseEditorModal.js';
 import { showNotification } from '../notifications.js';
 import { showConfirmModal } from './confirmModal.js';
+import { getExecutionMode } from '../../core/trainer/queueBuilder.js';
+import { escapeHtml } from '../../utils/html.js';
 
 let sortableInstance = null;
 let localExercises = [];
-let currentConfig = {};
 
 function formatFullDate(isoDate) {
   const date = new Date(isoDate);
@@ -23,7 +24,8 @@ function formatExerciseDetails(exercise) {
   let details = `${sets} x `;
 
   // Gestisce reps, rep-range, o durata in base alla modalità
-  if (exercise.execution_mode === 'logging') {
+  const mode = getExecutionMode(exercise);
+  if (mode === 'logging') {
       if (exercise.defaultRepsMin && exercise.defaultRepsMax) {
           details += `${exercise.defaultRepsMin}-${exercise.defaultRepsMax}`;
       } else if (exercise.defaultRepsMin) {
@@ -31,7 +33,7 @@ function formatExerciseDetails(exercise) {
       } else {
           details += `Reps`; // Fallback
       }
-  } else if (exercise.execution_mode === 'guided_static' || exercise.type === 'time') {
+  } else if (mode === 'guided_static') {
       details += `${exercise.defaultDuration || '?'}s`;
   } else {
       // Default a 'guided_tempo' o vecchio formato 'reps'
@@ -40,7 +42,7 @@ function formatExerciseDetails(exercise) {
   
   details += ` | Riposo: ${rest}s`;
 
-  if (exercise.defaultTempo && exercise.execution_mode === 'guided_tempo') {
+  if (exercise.defaultTempo && mode === 'guided_tempo') {
       const { up, hold, down } = exercise.defaultTempo;
       details += ` | Tempo: ${up}-${hold}-${down}`;
   }
@@ -54,7 +56,7 @@ function renderList() {
       return `<div class="meal-details draggable-item" data-index="${index}" data-instance-id="${exercise.instanceId}">
                   <div class="drag-handle">${renderIcon('DRAG_HANDLE', { width: 18, height: 18 })}</div>
                   <div class="exercise-info">
-                      <span class="meal-details__name">${exercise.name}</span>
+                      <span class="meal-details__name">${escapeHtml(exercise.name)}</span>
                       <span class="exercise-details-summary">${exerciseDetails}</span>
                   </div>
                   <div class="meal-actions">
@@ -107,9 +109,9 @@ function handleModalClick(e) {
         const index = parseInt(btnEditExercise.dataset.index, 10);
         const exercise = localExercises[index];
         if (exercise) {
-          // Chiudi questo modal PRIMA di aprirne un altro
-          document.getElementById('workout-editor-modal').classList.add('modal-hidden');
-          
+          // NON chiudere questo modal: l'editor dell'esercizio si apre sopra (livello 3 in modals.css). Così le
+          // modifiche non salvate di questa lista (aggiunte, rimozioni, riordini) restano dove sono, sia che l'editor
+          // dell'esercizio venga salvato sia che venga chiuso con la X.
           openExerciseEditorModal({
             context: 'planner', // Usa lo stesso editor del planner
             exercise,
@@ -117,7 +119,7 @@ function handleModalClick(e) {
             returnIsoDate: null, // Non serve
             onSaveCallback: (updatedExercise) => { // Usa il nuovo callback
               localExercises[index] = updatedExercise;
-              openWorkoutEditorModal(currentConfig); // Riapre il modal aggiornato
+              renderList(); // Aggiorna la lista locale senza ricaricarla dallo stato
             }
           });
         }
@@ -126,7 +128,6 @@ function handleModalClick(e) {
 
 export function openWorkoutEditorModal(config) {
   log('Modals', 'Opening workout editor modal (refactored)', { config });
-  currentConfig = config; // Salva la configurazione corrente
   const state = getState();
   const modal = document.getElementById('workout-editor-modal');
   const body = modal.querySelector('#workout-editor-body');

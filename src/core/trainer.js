@@ -1,15 +1,40 @@
 import { setView, setLastWorkoutSummary, addWorkoutToHistory, getState as getGlobalState } from './state.js';
 import { log } from '../utils/logger.js';
 import { getWorkoutState, resetState, updateState } from './trainer/state.js';
-import { runTimerAnimation, stopAllAnimations } from './trainer/animation.js';
+import { runTimerAnimation, stopAllAnimations, mantieniSchermoAcceso, rilasciaSchermo } from './trainer/animation.js';
 import { buildFullWorkoutQueue } from './trainer/queueBuilder.js';
 import { calculateWorkoutCalories } from './calculations.js';
 import { speak, playStartCue, playTick } from '../utils/audioFeedback.js';
 import { UI_TEXT } from '../config/uiText.js';
 
-// This is the "Director d'Orchestra"
+// Il loop principale è uno solo. Ogni lancio prende un numero; un reset (o un nuovo allenamento) lo supera e il loop
+// vecchio, quando si risveglia, esce senza toccare lo stato del nuovo. `loopInEsecuzione` dice se ce n'è uno vivo
+// (anche fermo su un timer in pausa): in quel caso Riprendi non ne lancia un secondo.
+let loopCorrente = 0;
+let loopInEsecuzione = false;
+
 async function runWorkoutLoop() {
-  while (getWorkoutState().status === 'running') {
+  const id = ++loopCorrente;
+  loopInEsecuzione = true;
+  try {
+    await eseguiLoop(id);
+  } finally {
+    if (id === loopCorrente) loopInEsecuzione = false;
+  }
+}
+
+// Tempo realmente trascorso nella fase timer appena conclusa (o interrotta da una pausa o da un salto):
+// il movimento/tenuta va alla serie in corso, il recupero al totale dell'allenamento.
+function registraTempoFase(tipo) {
+  const { lastTimerDuration, workMs, restMs } = getWorkoutState();
+  const trascorso = lastTimerDuration || 0;
+  if (tipo === 'rest') updateState({ restMs: restMs + trascorso });
+  else updateState({ workMs: workMs + trascorso });
+}
+
+// This is the "Director d'Orchestra"
+async function eseguiLoop(id) {
+  while (getWorkoutState().status === 'running' && id === loopCorrente) {
       let currentState = getWorkoutState();
       let currentIndex = currentState.currentQueueIndex;
 
@@ -37,6 +62,7 @@ async function runWorkoutLoop() {
           case 'rest':
           case 'static_hold':
               await runTimerAnimation(phase.duration_ms);
+              if (id === loopCorrente) registraTempoFase(phase.type);
               break;
           case 'set_completed':
               // BUG FIX: Controlla se la fase precedente era 'logging'.
@@ -61,6 +87,7 @@ async function runWorkoutLoop() {
       }
       
       // Controlla lo stato DOPO qualsiasi operazione 'await'
+      if (id !== loopCorrente) return; // un reset o un nuovo allenamento ha preso il posto di questo loop
       const stateAfterAwait = getWorkoutState();
       if (stateAfterAwait.status !== 'running') {
           log('Trainer', 'Workout loop terminated (paused or finished).');
@@ -76,14 +103,17 @@ async function runWorkoutLoop() {
   }
   
   // Se il loop completa naturalmente (uscendo dal while), termina l'allenamento
-  if (getWorkoutState().status === 'running') {
+  if (id === loopCorrente && getWorkoutState().status === 'running') {
       endWorkout();
   }
 }
 
 export function resetWorkoutState() {
   log('Trainer', 'Resetting workout state.');
+  loopCorrente++; // i loop ancora in attesa (timer, voce, conferma) escono al risveglio
+  loopInEsecuzione = false;
   stopAllAnimations();
+  rilasciaSchermo();
 
   // BUG FIX: Risolvi qualsiasi promise "orfana" della modalità logging
   // per terminare qualsiasi loop `runWorkoutLoop` in attesa.
@@ -111,7 +141,9 @@ export function initializeWorkout(plannedExercises, isoDate) {
       currentQueueIndex: 0,
       status: 'idle',
       startTime: 0,
-      setsData: []
+      setsData: [],
+      workMs: 0,
+      restMs: 0
   };
   updateState(initialState);
   document.dispatchEvent(new CustomEvent('workoutStateChange'));
@@ -149,25 +181,25 @@ export function collectSetData(setDataFromUI = null) {
         to_failure: setDataFromUI.to_failure || false
       };
     } else {
-      // Modalità Guidata: Dati arrivano dal context (piano)
-      let duration = 0;
-      // 'movement' (tempo) e 'static_hold' (durata) usano lastTimerDuration
-      if (currentPhase.type === 'movement' || currentPhase.type === 'static_hold') {
-        duration = state.lastTimerDuration || 0;
-      }
-
+      // Modalità Guidata: Dati arrivano dal context (piano). La durata è il tempo di movimento/tenuta realmente
+      // trascorso nella serie, accumulato dal loop: l'ultima fase prima di 'set_completed' può essere un segnale audio.
       setData = {
         exerciseId: exercise.instanceId,
         set: set,
         reps: currentPhase.context.reps, // Reps pianificate
-        duration: duration,
+        duration: state.workMs || 0,
         rest: exercise.defaultRest,
         weight: currentPhase.context.weight || 0
       };
     }
 
-    const newSetsData = [...state.setsData, setData];
-    updateState({ setsData: newSetsData, lastTimerDuration: 0 }); // Resetta lastTimerDuration
+    // Tornando indietro con ◀ la stessa serie si registra di nuovo: la riga si sostituisce, non si aggiunge.
+    // Se la serie è solo riattraversata (nessun movimento nuovo) resta il tempo già registrato.
+    const newSetsData = [...state.setsData];
+    const existing = newSetsData.findIndex(d => d.exerciseId === setData.exerciseId && d.set === setData.set);
+    if (existing >= 0) newSetsData[existing] = { ...setData, duration: setData.duration || newSetsData[existing].duration };
+    else newSetsData.push(setData);
+    updateState({ setsData: newSetsData, workMs: 0 }); // La prossima serie riparte da zero
     log('Trainer', 'Set data collected', { setData });
 }
 
@@ -189,6 +221,7 @@ export async function startWorkout() {
   }
 
   updateState({ status: 'running', startTime: Date.now() });
+  mantieniSchermoAcceso();
   runWorkoutLoop(); // Start the master loop
   log('Trainer', 'Workout started.');
 }
@@ -197,6 +230,7 @@ export function pauseWorkout() {
   const state = getWorkoutState();
   if (state.status === 'running') {
       updateState({ status: 'paused' });
+      rilasciaSchermo();
       log('Trainer', 'Workout paused.');
   }
 }
@@ -205,11 +239,12 @@ export function resumeWorkout() {
   const state = getWorkoutState();
   if (state.status === 'paused') {
       updateState({ status: 'running' });
+      mantieniSchermoAcceso();
       log('Trainer', 'Workout resumed.');
-      // Rilancia il loop principale. Questo è sicuro perché il loop
-      // stesso leggerà lo stato 'currentQueueIndex' e riprenderà da lì.
-      // Se era in attesa di una promise, l'animazione riprenderà da sola.
-      runWorkoutLoop();
+      // Se il loop è ancora vivo (fermo sul timer in pausa) l'animazione riprende da sola: un secondo loop
+      // duplicherebbe il timer e sfalserebbe le fasi. Il loop si rilancia solo se era uscito (pausa durante una voce
+      // o dopo un salto), e riparte da 'currentQueueIndex'.
+      if (!loopInEsecuzione) runWorkoutLoop();
   }
 }
 
@@ -228,9 +263,11 @@ export function confirmCurrentSet(setDataFromUI) {
 }
 
 export function skipPhase(direction = 1) {
-    stopAllAnimations(); // Interrompe qualsiasi timer (es. riposo)
     const state = getWorkoutState();
-    if (state.status !== 'running') return;
+    // Anche in pausa si può saltare: il timer si ferma, l'indice cambia e Riprendi riparte dalla fase nuova.
+    // Negli altri stati (idle, finished) non c'è nulla da saltare e il timer non va toccato.
+    if (state.status !== 'running' && state.status !== 'paused') return;
+    stopAllAnimations(); // Interrompe qualsiasi timer (es. riposo)
 
     log('Trainer', 'Skipping phase', { direction });
 
@@ -276,7 +313,7 @@ function createWorkoutSummary(finalState) {
 
     const totalSets = exercisesWithDetails.reduce((acc, ex) => acc + ex.setsCompleted, 0);
     const totalExerciseTime = exercisesWithDetails.reduce((acc, ex) => acc + ex.totalTime, 0);
-    const totalRestTime = finalState.setsData.reduce((acc, set) => acc + (set.rest || 0) * 1000, 0);
+    const totalRestTime = finalState.restMs || 0; // recupero realmente trascorso (i recuperi saltati contano per quanto durati)
 
     const summary = {
         date: finalState.workoutDate,
@@ -307,6 +344,7 @@ export function endWorkout() {
       return;
   }
   stopAllAnimations();
+  rilasciaSchermo();
   updateState({ status: 'finished' });
 
   if (finalState.startTime === 0) {

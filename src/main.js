@@ -10,20 +10,37 @@ import { initializeChartsListeners } from './ui/interactions/chartsInteractions.
 import { initializeLibraryListeners } from './ui/interactions/libraryInteractions.js';
 import { initializeExploreListeners } from './ui/interactions/exploreInteractions.js';
 import { loadViews } from './ui/viewLoader.js';
+import { showNotification } from './ui/notifications.js';
+import { registerServiceWorker } from './utils/serviceWorker.js';
 
-function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/dietplanner/sw.js')
-        .then(registration => console.log('ServiceWorker registration successful'))
-        .catch(err => console.log('ServiceWorker registration failed: ', err));
-    });
-  }
+// Se i template non si caricano (rete instabile al primo avvio) l'app resterebbe vuota: messaggio e pulsante per riprovare.
+function showStartupError() {
+  const container = document.getElementById('app-container');
+  container.innerHTML = '';
+  const box = document.createElement('div');
+  box.className = 'startup-error';
+  const message = document.createElement('p');
+  message.textContent = 'Impossibile caricare l\'app. Controlla la connessione e riprova.';
+  const retry = document.createElement('button');
+  retry.className = 'btn btn-primary';
+  retry.textContent = 'Riprova';
+  retry.addEventListener('click', init);
+  box.append(message, retry);
+  container.append(box);
 }
 
 async function init() {
-  await loadViews();
+  try {
+    await loadViews();
+  } catch (error) {
+    console.error(error);
+    showStartupError();
+    return;
+  }
   document.addEventListener('stateChange', renderApp);
+  // state.js segnala le chiavi che non è riuscito a salvare (spazio del browser pieno o archivio bloccato)
+  document.addEventListener('storageError', (e) => showNotification(
+    `Salvataggio non riuscito (${(e.detail?.keys || []).join(', ')}): fai un backup dal Profilo.`, 'error', 8000));
 
   loadStateFromLocalStorage();
   const initialState = getState();
@@ -44,8 +61,9 @@ async function init() {
   renderApp();
 
   window.toggleDebugMode = toggleDebugMode;
-
-  registerServiceWorker();
 }
+
+// Fuori da init(): la registrazione non dipende dai template né da un'eccezione in renderApp().
+registerServiceWorker();
 
 document.addEventListener('DOMContentLoaded', init);

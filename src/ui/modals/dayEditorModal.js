@@ -1,5 +1,7 @@
 import { getState, updateWeeklyPlan, getMealsForType, addWorkoutTemplateToDay } from '../../core/state.js';
-import { MEAL_TYPES, WORKOUT_SLOT_ID, OPTIONAL_MEAL_TYPES } from '../../utils/constants.js';
+import { WORKOUT_SLOT_ID } from '../../utils/constants.js';
+import { escapeHtml } from '../../utils/html.js';
+import { getActiveMealSlots } from '../plannerRenderer.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { renderIcon } from '../icons.js';
 import { log } from '../../utils/logger.js';
@@ -18,7 +20,7 @@ function formatFullDate(isoDate) {
 
 function getRecipeButtonHTML(meal, state) {
   if (state.recipeBaseUrl && meal && meal.recipeId) {
-    return `<button class="btn-view-recipe" data-meal-id="${meal.id}" title="${UI_TEXT.RECIPE_BUTTON_TITLE}">
+    return `<button class="btn-view-recipe" data-meal-id="${escapeHtml(meal.id)}" title="${UI_TEXT.RECIPE_BUTTON_TITLE}">
               ${renderIcon('RECIPE', { width: 20, height: 20 })}
             </button>`;
   }
@@ -35,28 +37,25 @@ export function openDayEditorModal(isoDate) {
   const body = dayEditorModal.querySelector('#day-editor-body');
 
   // Build dynamic list of meal slots to show
-  const activeMealSlots = [...MEAL_TYPES];
-  Object.keys(OPTIONAL_MEAL_TYPES).forEach(key => {
-    if (userProfile[key]) {
-      activeMealSlots.push(OPTIONAL_MEAL_TYPES[key]);
-    }
-  });
+  const activeMealSlots = getActiveMealSlots(userProfile);
 
   const mealSlotsHTML = activeMealSlots.map(mealType => {
     const slotId = `${isoDate}-${mealType}`;
     const plannedMeal = state.weeklyPlan[slotId];
-    const meal = plannedMeal ? state.masterMealList.find(m => m.id === plannedMeal.id) : null;
+    const libraryMeal = plannedMeal ? state.masterMealList.find(m => m.id === plannedMeal.id) : null;
+    // Un pasto tolto dalla libreria resta nel piano (e nei totali): si mostra la copia del piano, così si può togliere.
+    const meal = libraryMeal || plannedMeal;
 
     let mealContentHTML = `<button class="btn-add-meal" data-slot-id="${slotId}" data-meal-type="${mealType}">${UI_TEXT.ADD_MEAL_BTN}</button>`;
     if (meal) {
       mealContentHTML = `
           <div class="meal-details">
             <div class="meal-info">
-              <span class="meal-details__name">${meal.nomePasto}</span>
+              <span class="meal-details__name">${escapeHtml(meal.nomePasto)}</span>
               ${formatIngredients(meal)}
             </div>
             <div class="meal-actions">
-              ${getRecipeButtonHTML(meal, state)}
+              ${getRecipeButtonHTML(libraryMeal, state)}
               <button class="btn-remove-meal" data-slot-id="${slotId}">${renderIcon('TRASH', { width: 16, height: 16 })}</button>
             </div>
           </div>`;

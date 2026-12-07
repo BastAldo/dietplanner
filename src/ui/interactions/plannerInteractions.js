@@ -8,6 +8,7 @@ import { openDayEditorModal, showConfirmModal, showRecipeModal, openExerciseEdit
 import { WORKOUT_SLOT_ID } from '../../utils/constants.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { log } from '../../utils/logger.js';
+import { setLogDayExpanded } from '../plannerRenderer.js';
 
 function handleCalendarClick(e) {
   const startBtn = e.target.closest('.btn-start-workout-day');
@@ -44,7 +45,9 @@ function handleRecipeClick(e) {
 function handleLogViewClick(e) {
   const header = e.target.closest('.log-day-header');
   if (header) {
-    header.parentElement.classList.toggle('is-expanded');
+    const day = header.parentElement;
+    day.classList.toggle('is-expanded');
+    setLogDayExpanded(day.dataset.date, day.classList.contains('is-expanded')); // il prossimo render non lo richiude
     return;
   }
 

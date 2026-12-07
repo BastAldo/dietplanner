@@ -83,6 +83,8 @@ body {
 
 /* --- MAIN LAYOUT & CONTAINERS --- */
 #app-container { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+.startup-error { text-align: center; padding: 3rem 1rem; color: var(--text-color-muted); }
+.startup-error p { margin-bottom: 1rem; }
 .page-view { width: 100%; }
 .app-footer {
     padding: 1.5rem 1rem; margin-top: 1.5rem;
@@ -116,6 +118,8 @@ body {
     left: 0;
     width: 100%;
     height: calc(100vh - 60px);
+    height: calc(100dvh - 60px); /* dvh: esclude le barre del browser mobile (dove non c'è resta 100vh) */
+    overflow-y: auto; /* su schermi bassi le ultime voci restano raggiungibili */
     background-color: var(--bg-color);
     padding: 1rem;
     gap: 1rem;

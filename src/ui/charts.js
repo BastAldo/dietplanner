@@ -1,8 +1,10 @@
 import { getState } from '../core/state.js';
 import { formatDateWithYear } from '../utils/formatters.js';
 import { BIOMETRIC_FIELDS } from '../config/forms.js';
-import { MEAL_TYPES } from '../utils/constants.js';
+import { escapeHtml } from '../utils/html.js';
 import { averageInWindow, movingAverage, recentTrend, weeksToGoal, weightSeries } from '../core/weightTrend.js';
+import { dayMeals, sumMeals, localISODate } from '../core/dayTotals.js';
+import { getActiveMealSlots } from './plannerRenderer.js';
 
 let biometricChart = null;
 let trendChart = null;
@@ -18,9 +20,52 @@ const CHART_COLORS = [
   'rgba(255, 159, 64, 1)'
 ];
 
+// Chart.js di suo scrive legende e tick in grigio scuro (#666), poco leggibile sullo sfondo scuro dell'app (il grafico del planner usa #aaa).
+function applyChartDefaults() {
+    Chart.defaults.color = '#aaa';
+    Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+}
+
 function setupChart(canvasId, config) {
     const ctx = document.getElementById(canvasId).getContext('2d');
     return new Chart(ctx, config);
+}
+
+// 'YYYY-MM-DD' come data LOCALE a mezzanotte (new Date('YYYY-MM-DD') è mezzanotte UTC e al cambio dell'ora sfalsa i giorni).
+const localDate = (isoDate) => {
+    const [y, m, d] = String(isoDate).split('-').map(Number);
+    return new Date(y, m - 1, d);
+};
+
+/**
+ * Punti { x: kcal medie al giorno pianificate, y: variazione del peso in kg al giorno } tra pesate consecutive.
+ * `biometrics` è ordinato dalla più vecchia; `slots` sono gli slot dei pasti da contare (quelli attivi nel profilo).
+ */
+export function correlationPoints(biometrics, weeklyPlan, slots) {
+    const points = [];
+    for (let i = 1; i < biometrics.length; i++) {
+        const from = localDate(biometrics[i - 1].date);
+        const to = localDate(biometrics[i].date);
+        const days = Math.round((to - from) / 86400000);
+        if (!(days > 0)) continue;
+
+        let totalCalories = 0, dayCount = 0;
+        for (let d = new Date(from); d < to; d.setDate(d.getDate() + 1)) {
+            const [min, max] = sumMeals(dayMeals(localISODate(d), weeklyPlan, slots)).calories;
+            const daily = (min + max) / 2;
+            if (daily > 0) { totalCalories += daily; dayCount++; }
+        }
+        if (dayCount > 0) {
+            points.push({ x: totalCalories / dayCount, y: (parseFloat(biometrics[i].weight) - parseFloat(biometrics[i - 1].weight)) / days });
+        }
+    }
+    return points;
+}
+
+/** C'è almeno una misurazione prima dell'inizio della finestra? La freccia "indietro" serve solo in quel caso, anche se la finestra è vuota. */
+export function hasOlderData(biometrics, windowStart) {
+    const start = localISODate(windowStart);
+    return biometrics.some(entry => entry.date < start);
 }
 
 function linearRegression(data) {
@@ -42,7 +87,7 @@ function linearRegression(data) {
 
 function getBiometricsData(appData, currentRangeFilter, dateOffset) {
     const allBiometrics = [...appData.biometricData].sort((a, b) => new Date(a.date) - new Date(b.date));
-    if (allBiometrics.length === 0) return { filteredData: [], fullData: [] };
+    if (allBiometrics.length === 0) return { filteredData: [], fullData: [], startDate: null };
 
     const endDate = new Date();
     endDate.setHours(23, 59, 59, 999);
@@ -62,22 +107,17 @@ function getBiometricsData(appData, currentRangeFilter, dateOffset) {
         return itemDate >= startDate && itemDate <= endDate;
     });
 
-    return { filteredData, fullData: allBiometrics };
+    return { filteredData, fullData: allBiometrics, startDate };
 }
 
-function updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData) {
+function updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData, startDate) {
     document.querySelectorAll('.range-filter-btn').forEach(btn => {
         const range = btn.dataset.range === 'all' ? 9999 : parseInt(btn.dataset.range, 10);
         btn.classList.toggle('active', range === currentRangeFilter);
     });
     const prevBtn = document.getElementById('charts-prev-btn');
-    if (filteredData.length > 0 && appData.biometricData.length > 0) {
-        const firstDateVisible = new Date(filteredData[0].date).getTime();
-        const firstDateEver = new Date(appData.biometricData[appData.biometricData.length - 1].date).getTime();
-        prevBtn.disabled = firstDateVisible <= firstDateEver;
-    } else {
-        prevBtn.disabled = true;
-    }
+    // Si può tornare indietro se esiste una misurazione prima dell'inizio della finestra, anche quando la finestra è vuota.
+    prevBtn.disabled = !startDate || !hasOlderData(appData.biometricData, startDate);
     document.getElementById('charts-next-btn').disabled = dateOffset >= 0;
     const dateRangeLabel = document.getElementById('date-range');
     if (filteredData.length > 0) {
@@ -126,7 +166,7 @@ function renderSummaryStats(fullData, goalWeight) {
             <span class="stat-label">Variazione/sett. (${nota})</span>
         </div>
         <div class="stat-item">
-            <span class="stat-value">${goalWeight ? goalWeight + ' kg' : 'N/D'}</span>
+            <span class="stat-value">${goalWeight ? escapeHtml(goalWeight) + ' kg' : 'N/D'}</span>
             <span class="stat-label">Obiettivo</span>
         </div>
         <div class="stat-item">
@@ -139,9 +179,10 @@ function renderSummaryStats(fullData, goalWeight) {
 export function renderCharts() {
     const appData = getState();
     const { currentRangeFilter, dateOffset, selectedBiometric } = appData.ui.charts;
-    const { filteredData, fullData } = getBiometricsData(appData, currentRangeFilter, dateOffset);
-    
-    updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData);
+    const { filteredData, fullData, startDate } = getBiometricsData(appData, currentRangeFilter, dateOffset);
+
+    applyChartDefaults();
+    updateChartNavigation(appData, currentRangeFilter, dateOffset, filteredData, startDate);
     renderBiometricSelector(selectedBiometric);
 
     // Senza dati si nasconde il contenitore (prima veniva sostituito e i canvas sparivano:
@@ -220,28 +261,8 @@ export function renderCharts() {
     
     // Render Correlation Chart
     if (correlationChart) correlationChart.destroy();
-    const correlationDataPoints = [];
-    for (let i = 1; i < fullData.length; i++) {
-        const date1 = new Date(fullData[i - 1].date);
-        const date2 = new Date(fullData[i].date);
-        const weight1 = parseFloat(fullData[i - 1].weight);
-        const weight2 = parseFloat(fullData[i].weight);
-        const daysBetween = (date2 - date1) / (1000 * 60 * 60 * 24);
-        if (daysBetween <= 0) continue;
-
-        let totalCalories = 0, dayCount = 0;
-        for (let d = new Date(date1); d < date2; d.setDate(d.getDate() + 1)) {
-            let dailyCals = 0;
-            MEAL_TYPES.forEach(type => {
-                const meal = appData.weeklyPlan[`${d.toISOString().split('T')[0]}-${type}`];
-                if(meal) dailyCals += (meal.calories_min + (meal.calories_max || meal.calories_min)) / 2;
-            });
-            if(dailyCals > 0) { totalCalories += dailyCals; dayCount++; }
-        }
-        if(dayCount > 0) {
-          correlationDataPoints.push({ x: totalCalories / dayCount, y: (weight2 - weight1) / daysBetween });
-        }
-    }
+    // Tutti gli slot attivi nel profilo (anche Pre-Workout, Post-Workout, Pre-Nanna), come nei totali del planner.
+    const correlationDataPoints = correlationPoints(fullData, appData.weeklyPlan, getActiveMealSlots(appData.userProfile));
     const corrTrend = linearRegression(correlationDataPoints);
     correlationChart = setupChart('correlation-chart-canvas', {
       type: 'scatter',

@@ -5,6 +5,7 @@ import { showConfirmModal } from '../modals.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { log } from '../../utils/logger.js';
 import { parseBiometricsCSV } from '../../core/importer.js';
+import { localISODate } from '../../core/dayTotals.js';
 
 function handleBiometricsForm(e) {
   e.preventDefault();
@@ -15,7 +16,7 @@ function handleBiometricsForm(e) {
   addOrUpdateBiometricEntry(entry);
   showNotification(UI_TEXT.BIOMETRICS_SAVE_SUCCESS, 'success');
   e.target.reset();
-  document.getElementById('bio-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('bio-date').value = localISODate(); // toISOString darebbe la data UTC: il giorno prima dopo mezzanotte
 }
 
 function handleImportCSV() {
@@ -32,17 +33,6 @@ function handleImportCSV() {
               const csvText = readerEvent.target.result;
               const { userProfile: importedProfile, entries: parsedEntries } = parseBiometricsCSV(csvText);
               const currentState = getState();
-              
-              if (!currentState.userProfile.dateOfBirth && importedProfile.dateOfBirth) {
-                showConfirmModal({
-                  title: "Profilo Utente Trovato",
-                  message: "Il file CSV contiene i dati del tuo profilo. Vuoi importarli?",
-                  onConfirm: () => {
-                    saveUserProfile(importedProfile);
-                    showNotification("Profilo importato con successo!", 'success');
-                  }
-                });
-              }
 
               const newEntries = parsedEntries.filter(newEntry =>
                 !currentState.biometricData.some(existing => existing.date === newEntry.date)
@@ -57,18 +47,37 @@ function handleImportCSV() {
                 return entry;
               });
 
-              if (finalEntries.length > 0) {
-                  showConfirmModal({
-                      title: UI_TEXT.IMPORT_CONFIRM_TITLE,
-                      message: `Trovate ${finalEntries.length} nuove misurazioni. Vuoi importarle?`,
-                      onConfirm: () => {
-                          addMultipleBiometricEntries(finalEntries);
-                          showNotification(UI_TEXT.IMPORT_SUCCESS, 'success');
-                      },
-                      type: 'primary'
-                  });
+              const proposeEntries = () => {
+                if (finalEntries.length > 0) {
+                    showConfirmModal({
+                        title: UI_TEXT.IMPORT_CONFIRM_TITLE,
+                        message: `Trovate ${finalEntries.length} nuove misurazioni. Vuoi importarle?`,
+                        onConfirm: () => {
+                            addMultipleBiometricEntries(finalEntries);
+                            showNotification(UI_TEXT.IMPORT_SUCCESS, 'success');
+                        },
+                        type: 'primary'
+                    });
+                } else {
+                    showNotification(UI_TEXT.IMPORT_NO_NEW_DATA, 'info');
+                }
+              };
+
+              // C'è un solo modale di conferma: il secondo si apre quando l'utente ha risposto al primo (altrimenti lo cancella).
+              if (!currentState.userProfile.dateOfBirth && importedProfile.dateOfBirth) {
+                showConfirmModal({
+                  title: "Profilo Utente Trovato",
+                  message: "Il file CSV contiene i dati del tuo profilo. Vuoi importarli?",
+                  onConfirm: () => {
+                    // Si uniscono ai dati esistenti: nickname e preferenze degli slot opzionali non vanno persi.
+                    saveUserProfile({ ...getState().userProfile, ...importedProfile });
+                    showNotification("Profilo importato con successo!", 'success');
+                    proposeEntries();
+                  },
+                  onCancel: proposeEntries
+                });
               } else {
-                  showNotification(UI_TEXT.IMPORT_NO_NEW_DATA, 'info');
+                proposeEntries();
               }
           } catch (err) {
               showNotification(err.message, 'error');
@@ -98,6 +107,7 @@ function handleBiometricsListClick(e) {
       const entry = getState().biometricData.find(e => e.date === date);
       if (entry) {
           const form = document.getElementById('biometrics-form');
+          form.reset(); // le voci importate dal CSV non hanno note e altri campi: non devono restare quelli della voce precedente
           for (const key in entry) {
               if (form.elements[key]) { form.elements[key].value = entry[key]; }
           }

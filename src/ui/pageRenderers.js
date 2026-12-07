@@ -11,6 +11,53 @@ import { getState, setUiState } from '../core/state.js';
 import { openPackagePreviewModal } from './modals.js';
 import { ALL_MEAL_TYPES } from '../utils/constants.js';
 
+/**
+ * URL dell'hub con la barra finale, oppure null se non è un indirizzo http(s).
+ * new URL('package-index.json', 'https://host/hub') scarta 'hub' e cercherebbe l'indice alla radice del dominio.
+ */
+export function normalizeHubUrl(url) {
+  let u;
+  try {
+    u = new URL(String(url ?? '').trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  // .../hub/package-index.json o .../hub/index.html → .../hub/ ; .../hub → .../hub/
+  if (/\/[^/]*\.[^/]*$/.test(u.pathname)) u.pathname = u.pathname.replace(/[^/]*$/, '');
+  else if (!u.pathname.endsWith('/')) u.pathname += '/';
+  return u.href;
+}
+
+const asText = (v) => String(v ?? '');
+
+/** Filtra per testo (titolo e descrizione) e tag, poi ordina. I manifest dell'hub sono di terzi: i campi possono mancare. */
+export function filterAndSortPackages(packages, { searchTerm = '', activeTags = [], sortOrder = 'default' } = {}) {
+  const q = asText(searchTerm).toLowerCase();
+  const result = packages.filter(pkg =>
+    (asText(pkg.title).toLowerCase().includes(q) || asText(pkg.description).toLowerCase().includes(q)) &&
+    (activeTags.length === 0 || activeTags.every(tag => pkg.tags && pkg.tags.includes(tag)))
+  );
+  const by = (field, direction = 1) => (a, b) => direction * asText(a[field]).localeCompare(asText(b[field]));
+  if (sortOrder === 'name_asc') result.sort(by('title'));
+  else if (sortOrder === 'name_desc') result.sort(by('title', -1));
+  else if (sortOrder === 'author') result.sort(by('author'));
+  return result;
+}
+
+/**
+ * Che cosa deve fare la pagina Esplora, dato lo stato (`status` è 'idle' | 'loading' | 'done' | 'error'; assente = 'idle'):
+ * 'show' (ci sono pacchetti), 'load' (avvia il caricamento), 'loading' (è già in corso), 'empty' (l'hub non ne ha), 'error'.
+ * Un indice vuoto lascia packages a [] ma status a 'done': senza questa distinzione ogni render rilancerebbe i fetch.
+ */
+export function exploreAction({ packages = [], status = 'idle' } = {}) {
+  if (packages.length > 0) return 'show';
+  if (status === 'loading') return 'loading';
+  if (status === 'done') return 'empty';
+  if (status === 'error') return 'error';
+  return 'load';
+}
+
 async function fetchJson(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Failed to fetch ${url}`);
@@ -52,21 +99,21 @@ export function renderBiometricsPage(state) {
               .map(field => `
                   <div class="biometric-card__item ${field.id === 'notes' ? 'biometric-card__notes' : ''}">
                       <span class="biometric-card__label">${field.label}</span>
-                      <span class="biometric-card__value">${entry[field.id]}</span>
+                      <span class="biometric-card__value">${escapeHtml(entry[field.id])}</span>
                   </div>
               `).join('');
 
           return `
-              <div class="biometric-card" data-date="${entry.date}">
+              <div class="biometric-card" data-date="${escapeHtml(entry.date)}">
                   <div class="biometric-card__header">
                       <span class="biometric-card__date">${formatReadableDate(entry.date)}</span>
                       <div class="biometrics-actions">
-                          <button class="btn-actions-menu" data-date="${entry.date}" title="${UI_TEXT.BIOMETRICS_ACTIONS_TITLE}">
+                          <button class="btn-actions-menu" data-date="${escapeHtml(entry.date)}" title="${UI_TEXT.BIOMETRICS_ACTIONS_TITLE}">
                               ${renderIcon('KEBAB_MENU', { width: 24, height: 24 })}
                           </button>
                           <div class="actions-dropdown">
-                              <button class="btn-edit-biometrics" data-date="${entry.date}">${UI_TEXT.BIOMETRICS_EDIT_BTN}</button>
-                              <button class="btn-delete-biometrics delete" data-date="${entry.date}">${UI_TEXT.BIOMETRICS_DELETE_BTN}</button>
+                              <button class="btn-edit-biometrics" data-date="${escapeHtml(entry.date)}">${UI_TEXT.BIOMETRICS_EDIT_BTN}</button>
+                              <button class="btn-delete-biometrics delete" data-date="${escapeHtml(entry.date)}">${UI_TEXT.BIOMETRICS_DELETE_BTN}</button>
                           </div>
                       </div>
                   </div>
@@ -106,7 +153,7 @@ export function renderProfilePage(state) {
         fieldHTML += `<fieldset><legend>${labelText}</legend>${field.options.map(opt => `<label><input type="checkbox" name="${opt.id}" id="prof-${opt.id}" ${state.userProfile[opt.id] ? 'checked' : ''}> ${UI_TEXT[opt.label] || opt.label}</label>`).join('')}</fieldset>`;
         break;
       default:
-        fieldHTML += `<label for="prof-${field.id}">${labelText}</label><input type="${field.type}" id="prof-${field.id}" name="${field.id}" value="${state.userProfile[field.id] || ''}" ${field.props || ''}>`;
+        fieldHTML += `<label for="prof-${field.id}">${labelText}</label><input type="${field.type}" id="prof-${field.id}" name="${field.id}" value="${escapeHtml(state.userProfile[field.id] || '')}" ${field.props || ''}>`;
     }
     fieldHTML += '</div>';
     formHTML += fieldHTML;
@@ -204,7 +251,7 @@ export function renderDebriefingPage(state) {
 
   statsContainer.innerHTML = `
       <div class="stat-item"><span class="stat-label">${UI_TEXT.DEBRIEFING_TOTAL_TIME}</span><span class="stat-value">${formatDuration(summary.totalTime)}</span></div>
-      <div class="stat-item"><span class_=("stat-label")>${UI_TEXT.DEBRIEFING_EXERCISE_TIME}</span><span class="stat-value">${formatDuration(summary.totalExerciseTime)}</span></div>
+      <div class="stat-item"><span class="stat-label">${UI_TEXT.DEBRIEFING_EXERCISE_TIME}</span><span class="stat-value">${formatDuration(summary.totalExerciseTime)}</span></div>
       <div class="stat-item"><span class="stat-label">${UI_TEXT.DEBRIEFING_REST_TIME}</span><span class="stat-value">${formatDuration(summary.totalRestTime)}</span></div>
       ${caloriesBurnedHTML}
       ${tonnageHTML}
@@ -214,13 +261,13 @@ export function renderDebriefingPage(state) {
       const isCompleted = exercise.setsCompleted === exercise.defaultSets;
       return `
           <div class="debriefing-card ${isCompleted ? 'completed' : 'incomplete'}">
-              <div class="debriefing-card-header"><h4>${exercise.name}</h4><div class="debriefing-status">${isCompleted ? UI_TEXT.DEBRIEFING_COMPLETED : UI_TEXT.DEBRIEFING_INCOMPLETE}</div></div>
+              <div class="debriefing-card-header"><h4>${escapeHtml(exercise.name)}</h4><div class="debriefing-status">${isCompleted ? UI_TEXT.DEBRIEFING_COMPLETED : UI_TEXT.DEBRIEFING_INCOMPLETE}</div></div>
               <div class="debriefing-card-body">
                 <div class="exercise-stats">
                   <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_SETS_COMPLETED}: ${exercise.setsCompleted}/${exercise.defaultSets}</span>
                   <span class="exercise-stat-item">${UI_TEXT.DEBRIEFING_TOTAL_TIME}: ${formatDuration(exercise.totalTime)}</span>
                 </div>
-                <div class="sets-details-container">${exercise.setsData.map((setData, i) => `<div class="set-detail-item"><span>${UI_TEXT.DEBRIEFING_SET_LABEL} ${i + 1}</span><span>${getSetDetails(setData)}</span></div>`).join('')}</div>
+                <div class="sets-details-container">${exercise.setsData.map((setData, i) => `<div class="set-detail-item"><span>${UI_TEXT.DEBRIEFING_SET_LABEL} ${i + 1}</span><span>${escapeHtml(getSetDetails(setData))}</span></div>`).join('')}</div>
               </div>
           </div>`;
   }).join('');
@@ -234,8 +281,8 @@ export function renderRecipesPage(state) {
       return;
   }
   recipesList.innerHTML = recipes.map(recipe => {
-      const ingredientsHtml = formatIngredientsSummary(recipe);
-      return `<div class="recipe-list-item" data-meal-id="${recipe.id}"><h4>${recipe.nomePasto}</h4><p><strong>Calorie:</strong> ${recipe.calories_min}${recipe.calories_max && recipe.calories_max !== recipe.calories_min ? ' - ' + recipe.calories_max : ''} kcal</p>${ingredientsHtml ? `<div><strong>Ingredienti:</strong> ${ingredientsHtml}</div>` : ''}</div>`;
+      const ingredientsHtml = escapeHtml(formatIngredientsSummary(recipe));
+      return `<div class="recipe-list-item" data-meal-id="${escapeHtml(recipe.id)}"><h4>${escapeHtml(recipe.nomePasto)}</h4><p><strong>Calorie:</strong> ${recipe.calories_min}${recipe.calories_max && recipe.calories_max !== recipe.calories_min ? ' - ' + recipe.calories_max : ''} kcal</p>${ingredientsHtml ? `<div><strong>Ingredienti:</strong> ${ingredientsHtml}</div>` : ''}</div>`;
   }).join('');
 }
 
@@ -262,7 +309,7 @@ function renderPackageFilters(state, activeLibraryTab) {
   let tagsHtml = `<button class="tag-filter-btn ${!packageFilter ? 'active' : ''}" data-tag="all">${UI_TEXT.EXPLORE_FILTER_ALL}</button>`;
   tagsHtml += pkgTags.map(tag => {
     const tagName = tag.replace('pkg:', '');
-    return `<button class="tag-filter-btn ${packageFilter === tag ? 'active' : ''}" data-tag="${tag}">${tagName}</button>`;
+    return `<button class="tag-filter-btn ${packageFilter === tag ? 'active' : ''}" data-tag="${escapeHtml(tag)}">${escapeHtml(tagName)}</button>`;
   }).join('');
   
   tagsContainer.innerHTML = tagsHtml;
@@ -373,7 +420,7 @@ export function renderLibraryPage(state) {
   });
 
   if (filteredIngredients.length > 0) {
-    ingredientList.innerHTML = filteredIngredients.map(ing => `<div class="library-item" data-id="${escapeHtml(ing.id)}"><div class="library-item-info"><span class="library-item-info__name">${escapeHtml(ing.nome)} ${ingredientOriginBadge(ing)}</span><span class="library-item-info__details">${formatIngredientDetails(ing)}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`).join('');
+    ingredientList.innerHTML = filteredIngredients.map(ing => `<div class="library-item" data-id="${escapeHtml(ing.id)}"><div class="library-item-info"><span class="library-item-info__name">${escapeHtml(ing.nome)} ${ingredientOriginBadge(ing)}</span><span class="library-item-info__details">${escapeHtml(formatIngredientDetails(ing))}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`).join('');
   } else {
     ingredientList.innerHTML = `<p class="placeholder-text">Nessun ingrediente trovato.</p>`;
   }
@@ -410,7 +457,7 @@ export function renderLibraryPage(state) {
   if (filteredMeals.length > 0) {
     mealList.innerHTML = filteredMeals.map(meal => {
       const calorieText = (meal.calories_min && meal.calories_max) ? (meal.calories_min === meal.calories_max ? `${meal.calories_min} kcal` : `${meal.calories_min} - ${meal.calories_max} kcal`) : 'Calorie non calcolate';
-      return `<div class="library-item" data-id="${meal.id}"><div class="library-item-info"><span class="library-item-info__name">${meal.nomePasto}</span><span class="library-item-info__details">${calorieText}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`;
+      return `<div class="library-item" data-id="${escapeHtml(meal.id)}"><div class="library-item-info"><span class="library-item-info__name">${escapeHtml(meal.nomePasto)}</span><span class="library-item-info__details">${escapeHtml(calorieText)}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`;
     }).join('');
   } else {
     mealList.innerHTML = `<p class="placeholder-text">Nessun pasto trovato. Creane uno nuovo o caricalo da una configurazione remota.</p>`;
@@ -442,10 +489,10 @@ export function renderLibraryPage(state) {
 
   if (filteredExercises.length > 0) {
     exerciseList.innerHTML = filteredExercises.map(ex => {
-      return `<div class="library-item" data-id="${ex.id}">
+      return `<div class="library-item" data-id="${escapeHtml(ex.id)}">
                 <div class="library-item-info">
-                  <span class="library-item-info__name">${ex.name}</span>
-                  <span class="library-item-info__details">${formatExerciseDetails(ex)}</span>
+                  <span class="library-item-info__name">${escapeHtml(ex.name)}</span>
+                  <span class="library-item-info__details">${escapeHtml(formatExerciseDetails(ex))}</span>
                 </div>
                 <div class="library-item-actions">
                   <button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button>
@@ -464,9 +511,9 @@ export function renderLibraryPage(state) {
     templateList.innerHTML = filteredTemplates.map(template => {
       const exerciseCount = template.exercises.length;
       const plural = exerciseCount === 1 ? 'esercizio' : 'esercizi';
-      return `<div class="library-item" data-id="${template.id}">
+      return `<div class="library-item" data-id="${escapeHtml(template.id)}">
                 <div class="library-item-info">
-                  <span class="library-item-info__name">${template.name}</span>
+                  <span class="library-item-info__name">${escapeHtml(template.name)}</span>
                   <span class="library-item-info__details">${exerciseCount} ${plural}</span>
                 </div>
                 <div class="library-item-actions">
@@ -480,27 +527,36 @@ export function renderLibraryPage(state) {
   }
 }
 
+// Segna lo stato del caricamento in ui.explore: senza, un hub con l'indice vuoto lascia packages a [] e ogni render
+// rilancerebbe i fetch all'infinito (setUiState provoca un nuovo render). Va riportato a 'idle' per forzare un nuovo tentativo.
+function setExploreState(changes) {
+  const { ui } = getState();
+  setUiState({ ...ui, explore: { ...ui.explore, ...changes } });
+}
+
 async function cacheAllPackages() {
   log('Renderer', 'Caching all packages from Content Hub');
   const state = getState();
-  if (state.ui.explore.packages.length > 0) {
-    log('Renderer', 'Packages already cached.');
+  const hubUrl = state.contentHubUrl;
+  const base = normalizeHubUrl(hubUrl); // anche un URL salvato senza barra finale
+  if (!base) {
+    setExploreState({ packages: [], status: 'error' });
     return;
   }
+  setExploreState({ status: 'loading' });
 
   try {
-    const indexUrl = new URL('package-index.json', state.contentHubUrl).href;
-    const packageIndex = await fetchJson(indexUrl);
+    const packageIndex = await fetchJson(new URL('package-index.json', base).href);
 
     const manifestPromises = Object.values(packageIndex).map(path =>
-      fetchJson(new URL(path, state.contentHubUrl).href)
+      fetchJson(new URL(path, base).href)
     );
     const manifests = await Promise.all(manifestPromises);
 
     manifests.forEach(manifest => {
       const path = packageIndex[manifest.id];
       if (path) {
-        manifest.url = new URL(path, state.contentHubUrl).href;
+        manifest.url = new URL(path, base).href;
       } else {
         log('Renderer', 'Could not find a path for manifest id:', manifest.id);
         manifest.url = null;
@@ -509,22 +565,32 @@ async function cacheAllPackages() {
 
     const validManifests = manifests.filter(m => m.url);
 
-    setUiState({
-      ...state.ui,
-      explore: { ...state.ui.explore, packages: validManifests }
-    });
+    // Nel frattempo l'utente può aver cambiato hub: il risultato del vecchio non vale.
+    if (getState().contentHubUrl !== hubUrl) return;
+    setExploreState({ packages: validManifests, status: 'done' });
     log('Renderer', 'All packages successfully cached.');
 
   } catch (error) {
     log('Renderer', 'Error caching packages', error);
-    document.getElementById('explore-grid').innerHTML = `<p class="placeholder-text">Impossibile caricare i contenuti dall'hub.</p>`;
+    if (getState().contentHubUrl !== hubUrl) return;
+    setExploreState({ packages: [], status: 'error' });
+  }
+}
+
+// Un manifest di terzi può avere un'immagine non valida: meglio una card senza immagine che una pagina che non si disegna.
+function packageImageHtml(pkg) {
+  try {
+    if (!pkg.image) return '';
+    return `<img src="${escapeHtml(new URL(pkg.image, pkg.url).href)}" alt="${escapeHtml(pkg.title)}" class="explore-card-image" loading="lazy">`;
+  } catch {
+    return '';
   }
 }
 
 export async function renderExplorePage() {
   log('Renderer', 'Rendering Explore Page');
   const state = getState();
-  const { packages, searchTerm, activeTags, sortOrder } = state.ui.explore;
+  const { packages, searchTerm, activeTags, sortOrder, status } = state.ui.explore;
 
   document.getElementById('explore-title').textContent = UI_TEXT.EXPLORE_TITLE;
   document.getElementById('explore-search-input').placeholder = UI_TEXT.EXPLORE_SEARCH_PLACEHOLDER;
@@ -535,36 +601,36 @@ export async function renderExplorePage() {
   document.getElementById('explore-sort-author').textContent = UI_TEXT.EXPLORE_SORT_AUTHOR;
 
 
-  if (packages.length === 0) {
-    document.getElementById('explore-grid').innerHTML = '<p class="placeholder-text">Caricamento contenuti...</p>';
-    await cacheAllPackages();
-    return;
+  const gridContainer = document.getElementById('explore-grid');
+  switch (exploreAction({ packages, status })) {
+    case 'load':
+      gridContainer.innerHTML = '<p class="placeholder-text">Caricamento contenuti...</p>';
+      await cacheAllPackages();
+      return;
+    case 'loading':
+      gridContainer.innerHTML = '<p class="placeholder-text">Caricamento contenuti...</p>';
+      return;
+    case 'empty':
+      gridContainer.innerHTML = '<p class="placeholder-text">Questo hub non contiene pacchetti.</p>';
+      return;
+    case 'error':
+      gridContainer.innerHTML = '<p class="placeholder-text">Impossibile caricare i contenuti dall\'hub.</p><button class="btn btn-secondary" id="explore-retry-btn">Riprova</button>';
+      document.getElementById('explore-retry-btn').addEventListener('click', () => setExploreState({ status: 'idle' }));
+      return;
   }
 
-  const lowerCaseSearchTerm = searchTerm.toLowerCase();
-  let filteredPackages = packages.filter(pkg =>
-    (pkg.title.toLowerCase().includes(lowerCaseSearchTerm) || pkg.description.toLowerCase().includes(lowerCaseSearchTerm)) &&
-    (activeTags.length === 0 || activeTags.every(tag => pkg.tags && pkg.tags.includes(tag)))
-  );
-
-  switch (sortOrder) {
-    case 'name_asc': filteredPackages.sort((a, b) => a.title.localeCompare(b.title)); break;
-    case 'name_desc': filteredPackages.sort((a, b) => b.title.localeCompare(a.title)); break;
-    case 'author': filteredPackages.sort((a, b) => a.author.localeCompare(b.author)); break;
-    default: break;
-  }
+  const filteredPackages = filterAndSortPackages(packages, { searchTerm, activeTags, sortOrder });
 
   const allTags = [...new Set(packages.flatMap(p => p.tags || []))].sort();
   const tagsContainer = document.getElementById('explore-tags-container');
   tagsContainer.innerHTML = `<button class="tag-filter-btn ${activeTags.length === 0 ? 'active' : ''}" data-tag="all">${UI_TEXT.EXPLORE_FILTER_ALL}</button>${allTags.map(tag => `<button class="tag-filter-btn ${activeTags.includes(tag) ? 'active' : ''}" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}`;
 
-  const gridContainer = document.getElementById('explore-grid');
   if (filteredPackages.length === 0) {
     gridContainer.innerHTML = '<p class="placeholder-text">Nessun pacchetto corrisponde ai criteri di ricerca.</p>';
   } else {
     gridContainer.innerHTML = filteredPackages.map(pkg => `
       <div class="explore-card">
-        ${pkg.image ? `<img src="${escapeHtml(new URL(pkg.image, pkg.url))}" alt="${escapeHtml(pkg.title)}" class="explore-card-image" loading="lazy">` : ''}
+        ${packageImageHtml(pkg)}
         <div class="explore-card-body">
           <h3>${escapeHtml(pkg.title)}</h3>
           <p>${escapeHtml(pkg.description)}</p>

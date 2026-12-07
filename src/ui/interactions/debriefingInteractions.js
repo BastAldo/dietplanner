@@ -4,15 +4,40 @@ import { showNotification } from '../notifications.js';
 import { speak } from '../../utils/audioFeedback.js';
 import { UI_TEXT } from '../../config/uiText.js';
 
-function formatDurationForSpeech(ms) {
+export function formatDurationForSpeech(ms) {
     if (typeof ms !== 'number' || ms < 0) return '0 secondi';
     const totalSeconds = Math.floor(ms / 1000);
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
-    let text = '';
-    if (minutes > 0) text += `${minutes} minut${minutes > 1 ? 'i' : 'o'}`;
-    if (seconds > 0) text += ` e ${seconds} second${seconds > 1 ? 'i' : 'o'}`;
-    return text.trim();
+    const parts = [];
+    if (minutes > 0) parts.push(`${minutes} minut${minutes > 1 ? 'i' : 'o'}`);
+    if (seconds > 0) parts.push(`${seconds} second${seconds > 1 ? 'i' : 'o'}`);
+    return parts.length > 0 ? parts.join(' e ') : '0 secondi';
+}
+
+// Testo letto dal pulsante dell'altoparlante: ogni frase è autonoma (non inizia con "e").
+export function buildSummarySpeech({ totalTime, totalCaloriesBurned }) {
+    const parts = ['Riepilogo allenamento.', `Tempo totale: ${formatDurationForSpeech(totalTime)}.`];
+    if (totalCaloriesBurned > 0) parts.push(`Hai bruciato ${totalCaloriesBurned} calorie.`);
+    parts.push('Ottimo lavoro!');
+    return parts.join(' ');
+}
+
+// Il template del riepilogo si carica una sola volta: a ogni nuovo riepilogo il campo RPE (disabilitato dopo il
+// salvataggio) deve ripartire vuoto e riabilitato, altrimenti dal secondo allenamento non si può più inserire.
+let riepilogoMostrato = null;
+
+export function resetRpeFormForNewSummary() {
+  const { ui } = getState();
+  if (ui.lastWorkoutSummary === riepilogoMostrato) return;
+  riepilogoMostrato = ui.lastWorkoutSummary;
+  const rpeInput = document.getElementById('rpe-input');
+  const saveBtn = document.getElementById('save-rpe-btn');
+  if (rpeInput) {
+    rpeInput.value = '';
+    rpeInput.disabled = false;
+  }
+  if (saveBtn) saveBtn.disabled = false;
 }
 
 function handleBackToPlanner() {
@@ -44,20 +69,11 @@ function handlePlaySummaryAudio() {
 
   log('Interactions', 'Play debriefing summary audio');
 
-  const { totalTime, totalCaloriesBurned } = lastWorkoutSummary;
-  const timeText = formatDurationForSpeech(totalTime);
-  const caloriesText = totalCaloriesBurned > 0 ? `e hai bruciato ${totalCaloriesBurned} calorie.` : '';
-
-  const summaryText = `
-    Riepilogo allenamento.
-    Tempo totale: ${timeText}.
-    ${caloriesText}
-    Ottimo lavoro!
-  `;
-  speak(summaryText);
+  speak(buildSummarySpeech(lastWorkoutSummary));
 }
 
 export function initializeDebriefingListeners() {
+  document.addEventListener('stateChange', resetRpeFormForNewSummary);
   const debriefingPage = document.getElementById('debriefing-page');
   debriefingPage.addEventListener('click', (e) => {
     if (e.target.id === 'back-to-planner-btn') {

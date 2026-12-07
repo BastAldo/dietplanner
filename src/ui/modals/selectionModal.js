@@ -1,6 +1,7 @@
 import { getState, updateWeeklyPlan, updateWeeklyWorkout, addWorkoutTemplateToDay } from '../../core/state.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { log } from '../../utils/logger.js';
+import { escapeHtml } from '../../utils/html.js';
 import { formatIngredients } from '../../utils/formatters.js';
 import { openDayEditorModal } from './dayEditorModal.js';
 import { openWorkoutEditorModal } from './workoutEditorModal.js';
@@ -28,7 +29,7 @@ export function openSelectionModal(slotId, returnIsoDate, relevantMeals) {
         <button class="tag-filter-btn active" data-tag="all">${UI_TEXT.EXPLORE_FILTER_ALL}</button>
         ${pkgTags.map(tag => {
           const tagName = tag.replace('pkg:', '');
-          return `<button class="tag-filter-btn" data-tag="${tag}">${tagName}</button>`;
+          return `<button class="tag-filter-btn" data-tag="${escapeHtml(tag)}">${escapeHtml(tagName)}</button>`;
         }).join('')}
       `;
   }
@@ -52,9 +53,9 @@ export function openSelectionModal(slotId, returnIsoDate, relevantMeals) {
           return true;
       });
       
-      const noMealsText = searchTerm ? `Nessun pasto trovato per "${searchTerm}".` : UI_TEXT.NO_MEALS_AVAILABLE;
+      const noMealsText = searchTerm ? `Nessun pasto trovato per "${escapeHtml(searchTerm)}".` : UI_TEXT.NO_MEALS_AVAILABLE;
       list.innerHTML = filteredMeals.length > 0 
-          ? filteredMeals.map(meal => `<div class="selection-item" data-meal-id="${meal.id}"><h4>${meal.nomePasto}</h4>${formatIngredients(meal)}</div>`).join('') 
+          ? filteredMeals.map(meal => `<div class="selection-item" data-meal-id="${escapeHtml(meal.id)}"><h4>${escapeHtml(meal.nomePasto)}</h4>${formatIngredients(meal)}</div>`).join('') 
           : `<p class="placeholder-text">${noMealsText}</p>`;
   }
 
@@ -101,7 +102,7 @@ export function openWorkoutSelectionModal(onSelectCallback) {
   workoutSelectionModal.querySelector('#workout-selection-modal-title').textContent = UI_TEXT.SELECT_EXERCISE_TITLE;
   const list = workoutSelectionModal.querySelector('#workout-selection-modal-list');
   const relevantWorkouts = state.masterWorkoutList;
-  list.innerHTML = relevantWorkouts.length > 0 ? relevantWorkouts.map(ex => `<div class="selection-item" data-exercise-id="${ex.id}"><h4>${ex.name}</h4><p>${ex.description}</p></div>`).join('') : `<p>${UI_TEXT.NO_WORKOUTS_AVAILABLE}</p>`;
+  list.innerHTML = relevantWorkouts.length > 0 ? relevantWorkouts.map(ex => `<div class="selection-item" data-exercise-id="${escapeHtml(ex.id)}"><h4>${escapeHtml(ex.name)}</h4><p>${escapeHtml(ex.description)}</p></div>`).join('') : `<p>${UI_TEXT.NO_WORKOUTS_AVAILABLE}</p>`;
 
   const closeAndSelect = (exercise) => {
     workoutSelectionModal.classList.add('modal-hidden');
@@ -132,8 +133,8 @@ export function openWorkoutTemplateSelectionModal(onSelectCallback) {
   
   list.innerHTML = relevantTemplates.length > 0 
       ? relevantTemplates.map(template => 
-          `<div class="selection-item" data-template-id="${template.id}">
-              <h4>${template.name}</h4>
+          `<div class="selection-item" data-template-id="${escapeHtml(template.id)}">
+              <h4>${escapeHtml(template.name)}</h4>
               <p>${template.exercises.length} ${template.exercises.length === 1 ? 'esercizio' : 'esercizi'}</p>
           </div>`
         ).join('') 

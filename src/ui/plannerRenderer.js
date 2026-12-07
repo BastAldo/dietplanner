@@ -7,6 +7,13 @@ import { escapeHtml } from '../utils/html.js';
 
 let plannerWeekChart = null;
 
+// Giorni del registro aperti dall'utente: renderLogView riscrive tutto a ogni stateChange e senza questo li richiuderebbe.
+const expandedLogDays = new Set();
+export function setLogDayExpanded(isoDate, expanded) {
+  if (expanded) expandedLogDays.add(isoDate);
+  else expandedLogDays.delete(isoDate);
+}
+
 function toISODateString(date) {
   return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2) + '-' + ('0' + date.getDate()).slice(-2);
 }
@@ -16,6 +23,17 @@ function getWeekStartDate(date) {
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : WEEK_STARTS_ON_MONDAY);
   return new Date(d.setDate(diff));
+}
+
+/** Slot dei pasti attivi: i cinque fissi più quelli opzionali (Pre-Workout, Post-Workout, Pre-Nanna) scelti nel profilo. */
+export function getActiveMealSlots(userProfile = {}) {
+  const activeMealSlots = [...MEAL_TYPES];
+  Object.keys(OPTIONAL_MEAL_TYPES).forEach(key => {
+    if (userProfile[key]) {
+      activeMealSlots.push(OPTIONAL_MEAL_TYPES[key]);
+    }
+  });
+  return activeMealSlots;
 }
 
 function formatShortDate(date) {
@@ -63,16 +81,6 @@ function formatMealStats(meal) {
   return [calString, macroString].filter(Boolean).join(' | ');
 }
 
-function getActiveMealSlots(userProfile) {
-  const activeMealSlots = [...MEAL_TYPES];
-  Object.keys(OPTIONAL_MEAL_TYPES).forEach(key => {
-    if (userProfile[key]) {
-      activeMealSlots.push(OPTIONAL_MEAL_TYPES[key]);
-    }
-  });
-  return activeMealSlots;
-}
-
 // Totali del giorno (core/dayTotals.js) e confronto con gli obiettivi dell'utente.
 function calculateDailyMacros(isoDate, weeklyPlan, userProfile, userGoals = {}) {
   const tot = sumMeals(getDayMeals(isoDate, weeklyPlan, getActiveMealSlots(userProfile)));
@@ -109,7 +117,7 @@ function formatTargetStatus(tot, goals) {
 function getRecipeButtonHTML(meal, state) {
   const fullMeal = state.masterMealList.find(m => m.id === meal.id);
   if (state.recipeBaseUrl && fullMeal && fullMeal.recipeId) {
-    return `<button class="btn-view-recipe" data-meal-id="${fullMeal.id}" title="${UI_TEXT.RECIPE_BUTTON_TITLE}">
+    return `<button class="btn-view-recipe" data-meal-id="${escapeHtml(fullMeal.id)}" title="${UI_TEXT.RECIPE_BUTTON_TITLE}">
               ${renderIcon('RECIPE', { width: 20, height: 20 })}
             </button>`;
   }
@@ -133,6 +141,7 @@ function formatDuration(ms) {
 }
 
 function renderPlannerWeekChart(state, weekStart) {
+  if (typeof Chart === 'undefined') return; // libreria non caricata (offline): il resto del planner funziona
   if (plannerWeekChart) {
     plannerWeekChart.destroy();
   }
@@ -231,7 +240,7 @@ function renderTodayWidget(state, todayISO) {
 
   let workoutHtml = '';
   if (workoutList && workoutList.length > 0) {
-    workoutHtml = `<button class="btn btn-primary btn-start-workout-day" data-date="${todayISO}">${UI_TEXT.START_WORKOUT_BTN}</button>`;
+    workoutHtml = `<button class="btn btn-primary btn-start-workout-day" data-date="${escapeHtml(todayISO)}">${UI_TEXT.START_WORKOUT_BTN}</button>`;
   } else {
     workoutHtml = `<p class="placeholder-text">Nessun allenamento pianificato per oggi.</p>`;
   }
@@ -309,7 +318,7 @@ function renderLogView(state, weekStart) {
 
     if (dayMeals.length > 0 || completedWorkouts.length > 0) {
       hasContent = true;
-      let dayLogHTML = `<div class="log-day ${isoDate === todayISO ? 'is-today' : ''}">`;
+      let dayLogHTML = `<div class="log-day ${isoDate === todayISO ? 'is-today' : ''} ${expandedLogDays.has(isoDate) ? 'is-expanded' : ''}" data-date="${isoDate}">`;
       dayLogHTML += `
         <div class="log-day-header">
           <h3>${formatFullDate(isoDate)}</h3>
@@ -325,7 +334,7 @@ function renderLogView(state, weekStart) {
               <div>
                 <strong>${item.type}:</strong>
                 <span>${escapeHtml(item.meal.nomePasto)}</span>
-                <div class="log-item-details">${formatIngredientsSummary(item.meal)}</div>
+                <div class="log-item-details">${escapeHtml(formatIngredientsSummary(item.meal))}</div>
               </div>
               ${getRecipeButtonHTML(item.meal, state)}
             </div>
@@ -340,28 +349,28 @@ function renderLogView(state, weekStart) {
                       <div class="log-workout-header">
                           <h4>${UI_TEXT.LOG_VIEW_WORKOUT_TITLE}</h4>
                           <div class="log-workout-header-actions">
-                              <button class="btn-delete-workout" data-date="${workout.date}" data-starttime="${workout.startTime}" title="Elimina Allenamento">${renderIcon('TRASH')}</button>
+                              <button class="btn-delete-workout" data-date="${escapeHtml(workout.date)}" data-starttime="${escapeHtml(workout.startTime)}" title="Elimina Allenamento">${renderIcon('TRASH')}</button>
                           </div>
                       </div>
                       <div class="log-workout-stats">
                           <span>Durata: ${formatDuration(workout.totalTime)}</span>
-                          ${workout.totalCaloriesBurned > 0 ? `<span>/</span><span>Kcal: ${workout.totalCaloriesBurned}</span>` : ''}
-                          ${workout.totalTonnage > 0 ? `<span>/</span><span>Volume: ${workout.totalTonnage} kg</span>` : ''}
-                          ${workout.rpe ? `<span>/</span><span>RPE: ${workout.rpe}</span>` : ''}
+                          ${workout.totalCaloriesBurned > 0 ? `<span>/</span><span>Kcal: ${escapeHtml(workout.totalCaloriesBurned)}</span>` : ''}
+                          ${workout.totalTonnage > 0 ? `<span>/</span><span>Volume: ${escapeHtml(workout.totalTonnage)} kg</span>` : ''}
+                          ${workout.rpe ? `<span>/</span><span>RPE: ${escapeHtml(workout.rpe)}</span>` : ''}
                       </div>
                       ${workout.exercises.map(ex => `
                       <div class="log-workout-exercise">
                           <div class="log-item">
-                            <strong>${ex.name}</strong>
+                            <strong>${escapeHtml(ex.name)}</strong>
                             <div class="log-workout-header-actions">
-                              <button class="btn-edit-logged-exercise" data-date="${workout.date}" data-starttime="${workout.startTime}" data-instanceid="${ex.instanceId}" title="Modifica Esercizio">${renderIcon('EDIT')}</button>
+                              <button class="btn-edit-logged-exercise" data-date="${escapeHtml(workout.date)}" data-starttime="${escapeHtml(workout.startTime)}" data-instanceid="${escapeHtml(ex.instanceId)}" title="Modifica Esercizio">${renderIcon('EDIT')}</button>
                             </div>
                           </div>
                           <div class="log-sets-details">
                           ${ex.setsData.map((setData, i) => `
                               <div class="log-set-item">
                               <span>Serie ${i + 1}</span>
-                              <span>${getSetDetails(setData)}</span>
+                              <span>${escapeHtml(getSetDetails(setData))}</span>
                               </div>
                           `).join('')}
                           </div>
@@ -370,21 +379,21 @@ function renderLogView(state, weekStart) {
                   </div>`;
               } else if (workout.type === 'manual') {
                   let detailsHTML = '';
-                  if (workout.distance) detailsHTML += `<div><strong>Distanza:</strong> ${workout.distance} km</div>`;
-                  if (workout.fc_avg) detailsHTML += `<div><strong>FC Media:</strong> ${workout.fc_avg} bpm</div>`;
-                  if (workout.fc_max) detailsHTML += `<div><strong>FC Max:</strong> ${workout.fc_max} bpm</div>`;
-                  if (workout.notes) detailsHTML += `<div class="log-item-details">${workout.notes.replace(/\n/g, '<br>')}</div>`;
+                  if (workout.distance) detailsHTML += `<div><strong>Distanza:</strong> ${escapeHtml(workout.distance)} km</div>`;
+                  if (workout.fc_avg) detailsHTML += `<div><strong>FC Media:</strong> ${escapeHtml(workout.fc_avg)} bpm</div>`;
+                  if (workout.fc_max) detailsHTML += `<div><strong>FC Max:</strong> ${escapeHtml(workout.fc_max)} bpm</div>`;
+                  if (workout.notes) detailsHTML += `<div class="log-item-details">${escapeHtml(workout.notes).replace(/\n/g, '<br>')}</div>`;
 
                   dayLogHTML += `<div class="log-workout-summary">
                       <div class="log-workout-header">
                           <h4>${UI_TEXT.LOG_VIEW_MANUAL_ACTIVITY_TITLE}</h4>
                           <div class="log-workout-header-actions">
-                            <button class="btn-delete-workout" data-date="${workout.date}" data-starttime="${workout.startTime}" title="Elimina Allenamento">${renderIcon('TRASH')}</button>
+                            <button class="btn-delete-workout" data-date="${escapeHtml(workout.date)}" data-starttime="${escapeHtml(workout.startTime)}" title="Elimina Allenamento">${renderIcon('TRASH')}</button>
                           </div>
                       </div>
                       <div class="log-item">
-                          <strong>${workout.name}</strong>
-                          <span>${workout.duration || ''}</span>
+                          <strong>${escapeHtml(workout.name)}</strong>
+                          <span>${escapeHtml(workout.duration)}</span>
                       </div>
                       ${detailsHTML ? `<div class="log-manual-details">${detailsHTML}</div>` : ''}
                   </div>`;

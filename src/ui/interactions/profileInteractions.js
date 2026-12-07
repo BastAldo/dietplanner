@@ -4,6 +4,28 @@ import { UI_TEXT } from '../../config/uiText.js';
 import { log } from '../../utils/logger.js';
 import { PROFILE_FIELDS } from '../../config/forms.js';
 import { showConfirmModal } from '../modals.js';
+import { normalizeHubUrl } from '../pageRenderers.js';
+
+// Versione del formato del file di backup. setAppState (core/state.js) legge gli stessi campi; nei backup vecchi mancano
+// esercizi e schemi e in quel caso conserva quelli presenti.
+export const BACKUP_SCHEMA_VERSION = 1;
+
+export function buildBackup(state) {
+  return {
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    contentHubUrl: state.contentHubUrl,
+    weeklyPlan: state.weeklyPlan,
+    weeklyWorkouts: state.weeklyWorkouts,
+    workoutHistory: state.workoutHistory,
+    biometricData: state.biometricData,
+    userProfile: state.userProfile,
+    userGoals: state.userGoals,
+    masterIngredientList: state.masterIngredientList,
+    masterMealList: state.masterMealList,
+    masterWorkoutList: state.masterWorkoutList,
+    masterWorkoutTemplateList: state.masterWorkoutTemplateList
+  };
+}
 
 function handleProfileForm(e) {
   e.preventDefault();
@@ -30,8 +52,11 @@ function handleProfileForm(e) {
 
 async function handleLoadContentHub() {
   log('Interactions', 'Handling Content Hub load button click');
-  const url = document.getElementById('content-hub-url-input').value.trim();
-  if (!url) { showNotification('Per favore, inserisci un URL per l\'hub di contenuti.', 'error'); return; }
+  const input = document.getElementById('content-hub-url-input').value.trim();
+  if (!input) { showNotification('Per favore, inserisci un URL per l\'hub di contenuti.', 'error'); return; }
+  // Con la barra finale: senza, 'https://host/hub' cercherebbe l'indice in 'https://host/package-index.json'.
+  const url = normalizeHubUrl(input);
+  if (!url) { showNotification('L\'indirizzo dell\'hub deve cominciare con http:// o https://.', 'error'); return; }
 
   const currentState = getState();
   setContentHubUrl(url);
@@ -41,7 +66,8 @@ async function handleLoadContentHub() {
     ...currentState.ui,
     explore: {
       ...currentState.ui.explore,
-      packages: []
+      packages: [],
+      status: 'idle' // anche con lo stesso URL: è un nuovo tentativo voluto dall'utente
     }
   });
 
@@ -62,20 +88,7 @@ function triggerDownload(blob, fileName) {
 
 async function handleSaveBackup() {
   log('Interactions', 'Save backup button clicked');
-  const state = getState();
-  const backupData = {
-    contentHubUrl: state.contentHubUrl,
-    weeklyPlan: state.weeklyPlan,
-    weeklyWorkouts: state.weeklyWorkouts,
-    workoutHistory: state.workoutHistory,
-    biometricData: state.biometricData,
-    userProfile: state.userProfile,
-    userGoals: state.userGoals,
-    masterIngredientList: state.masterIngredientList,
-    masterMealList: state.masterMealList,
-    masterWorkoutList: state.masterWorkoutList,
-    masterWorkoutTemplateList: state.masterWorkoutTemplateList
-  };
+  const backupData = buildBackup(getState());
   const fileName = 'healtypro_backup.txt';
   const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'text/plain' });
   const file = new File([blob], fileName, { type: 'text/plain' });
@@ -134,6 +147,5 @@ export function initializeProfileListeners() {
     if (e.target.id === 'load-content-hub-btn') handleLoadContentHub();
     if (e.target.id === 'backup-btn') handleSaveBackup();
     if (e.target.id === 'restore-btn') handleRestoreBackup();
-    if (e.target.closest('#info-icon')) document.getElementById('info-modal').classList.remove('hidden');
   });
 }

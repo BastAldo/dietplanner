@@ -1,10 +1,12 @@
 import { getWorkoutState, updateState } from '../../core/trainer/state.js';
 import { startWorkout, pauseWorkout, resumeWorkout, endWorkout, discardWorkout, confirmCurrentSet, skipPhase } from '../../core/trainer.js';
+import { getExecutionMode } from '../../core/trainer/queueBuilder.js';
 import { setView } from '../../core/state.js';
 import { log } from '../../utils/logger.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { renderIcon } from '../icons.js';
 import { showConfirmModal } from '../modals.js';
+import { escapeHtml } from '../../utils/html.js';
 
 const RING_RADIUS = 128;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -42,13 +44,19 @@ export class TrainerComponent {
         this.ringProgress = null;
         this.ringText = null;
 
+        // Fase 'logging' per cui i campi sono già stati precompilati (così i render successivi non cancellano quanto digitato)
+        this.loggingPrefilledIndex = null;
+
         // Bind the event handler once in the constructor
         this.boundHandleControls = this.handleControls.bind(this);
+        this.boundGuardNavigation = this.guardNavigation.bind(this);
     }
 
     mount() {
         this.createTimerRing();
         this.container.addEventListener('click', this.boundHandleControls);
+        // In fase di cattura: il tocco sulla barra di navigazione arriva qui prima che cambi la vista
+        document.addEventListener('click', this.boundGuardNavigation, true);
         this.elements.btnEnd.innerHTML = renderIcon('STOP', {width: 28, height: 28});
         this.elements.btnSkipBwd.innerHTML = renderIcon('SKIP_BWD', {width: 24, height: 24});
         this.elements.btnSkipFwd.innerHTML = renderIcon('SKIP_FWD', {width: 24, height: 24});
@@ -59,8 +67,32 @@ export class TrainerComponent {
     destroy() {
         log('TrainerComponent', 'Destroying component and cleaning up DOM...');
         this.container.removeEventListener('click', this.boundHandleControls);
+        document.removeEventListener('click', this.boundGuardNavigation, true);
         // Non svuotare l'HTML, la vista viene riutilizzata
         log('TrainerComponent', 'Component destroyed.');
+    }
+
+    // Uscire dal trainer con la barra di navigazione azzererebbe l'allenamento in corso senza salvare né chiedere:
+    // con l'allenamento attivo (in corso o in pausa) il tocco è intercettato e si passa dal modale Termina.
+    guardNavigation(e) {
+        const { status } = getWorkoutState();
+        if (status !== 'running' && status !== 'paused') return;
+        if (!e.target.closest || !e.target.closest('#main-nav .btn-nav')) return;
+        e.stopPropagation();
+        e.preventDefault();
+        this._handleEndWorkoutFlow();
+    }
+
+    // Conferma prima di scartare. Il secondo modale usa lo stesso elemento (#confirm-modal) del primo: lo si apre
+    // fuori dalla callback del pulsante, a primo modale chiuso, qualunque sia l'ordine in cui confirmModal chiude e richiama.
+    _confirmDiscardWorkout() {
+        setTimeout(() => showConfirmModal({
+            title: UI_TEXT.DISCARD_WORKOUT_CONFIRM_TITLE,
+            message: UI_TEXT.DISCARD_WORKOUT_CONFIRM_MSG,
+            confirmText: UI_TEXT.DISCARD_WORKOUT_BTN,
+            type: 'danger',
+            onConfirm: discardWorkout
+        }), 0);
     }
 
     _handleEndWorkoutFlow() {
@@ -76,7 +108,7 @@ export class TrainerComponent {
               {
                   text: UI_TEXT.DISCARD_WORKOUT_BTN,
                   className: 'btn btn-danger',
-                  callback: discardWorkout
+                  callback: () => this._confirmDiscardWorkout()
               },
               {
                   text: UI_TEXT.CONFIRM_MODAL_CANCEL_BTN,
@@ -240,7 +272,7 @@ export class TrainerComponent {
         });
 
         if (nextExercisePhase && nextExercisePhase.context && nextExercisePhase.context.exercise) {
-          this.elements.upcomingDisplay.innerHTML = `<strong>${UI_TEXT.TRAINER_UPCOMING_LABEL}</strong> ${nextExercisePhase.context.exercise.name}`;
+          this.elements.upcomingDisplay.innerHTML = `<strong>${UI_TEXT.TRAINER_UPCOMING_LABEL}</strong> ${escapeHtml(nextExercisePhase.context.exercise.name)}`;
         } else {
           this.elements.upcomingDisplay.innerHTML = '';
         }
@@ -256,6 +288,7 @@ export class TrainerComponent {
 
         // UI per "inputs DENTRO l'anello"
         this.elements.loggingControls.classList.toggle('hidden', !isLoggingPhase);
+        if (!isLoggingPhase) this.loggingPrefilledIndex = null; // alla prossima serie in logging i campi si ripartono dal piano
         this.ringText.classList.toggle('hidden', isLoggingPhase || status === 'paused');
         this.ringProgress.classList.toggle('hidden', isLoggingPhase || status === 'paused');
         
@@ -302,7 +335,10 @@ export class TrainerComponent {
     }
 
     renderManualReps(state, phase) {
-        // Pre-compila i campi per la modalità logging
+        // Pre-compila i campi per la modalità logging, una sola volta per fase: render() scatta a ogni cambio di stato
+        // (audio, ecc.) e riscriverebbe peso, ripetizioni e cedimento sopra quello che l'utente sta digitando.
+        if (this.loggingPrefilledIndex === state.currentQueueIndex) return;
+        this.loggingPrefilledIndex = state.currentQueueIndex;
         this.elements.loggingWeightInput.value = phase.context.weight || 0;
         // Usa repMin come default, altrimenti rep, altrimenti 0
         const defaultReps = phase.context.repsMin || phase.context.reps || 0;
@@ -336,11 +372,12 @@ export class TrainerComponent {
         if (!exercise || !set) return '';
         let details = `${UI_TEXT.TRAINER_SET_LABEL} ${set} ${UI_TEXT.TRAINER_OF_SETS_LABEL} ${exercise.defaultSets}`;
         
-        if (exercise.execution_mode === 'guided_tempo') {
+        const mode = getExecutionMode(exercise);
+        if (mode === 'guided_tempo') {
             details += ` | ${exercise.defaultReps} ${UI_TEXT.TRAINER_REPS_LABEL}`;
-        } else if (exercise.execution_mode === 'guided_static') {
+        } else if (mode === 'guided_static') {
             details += ` | ${exercise.defaultDuration}s`;
-        } else if (exercise.execution_mode === 'logging') {
+        } else if (mode === 'logging') {
             if (exercise.defaultRepsMin && exercise.defaultRepsMax) {
                 details += ` | ${exercise.defaultRepsMin}-${exercise.defaultRepsMax} ${UI_TEXT.TRAINER_REPS_LABEL}`;
             } else if (exercise.defaultRepsMin) {

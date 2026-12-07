@@ -1,10 +1,11 @@
 {
   "name": "HealtyPro",
   "short_name": "HealtyPro",
-  "start_url": "/dietplanner/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#121212",
-  "theme_color": "#1E1E1E",
+  "background_color": "#1a1a1d",
+  "theme_color": "#1a1a1d",
   "description": "Un assistente per creare e gestire piani alimentari flessibili.",
   "icons": [
     {
@@ -21,13 +22,13 @@
   "screenshots": [
     {
       "src": "screenshots/screen_mobile.png",
-      "sizes": "540x720",
+      "sizes": "945x2048",
       "type": "image/png",
       "form_factor": "narrow"
     },
     {
       "src": "screenshots/screen_desktop.png",
-      "sizes": "1280x720",
+      "sizes": "1881x857",
       "type": "image/png",
       "form_factor": "wide"
     }

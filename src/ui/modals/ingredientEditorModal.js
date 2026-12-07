@@ -3,6 +3,7 @@ import { INGREDIENT_FIELDS } from '../../config/forms.js';
 import { UI_TEXT } from '../../config/uiText.js';
 import { showNotification } from '../notifications.js';
 import { log } from '../../utils/logger.js';
+import { escapeHtml } from '../../utils/html.js';
 
 export function openIngredientEditorModal(ingredient = null) {
   const isEditing = ingredient !== null;
@@ -23,7 +24,7 @@ export function openIngredientEditorModal(ingredient = null) {
         type="${field.type}"
         id="ing-edit-${field.id}"
         name="${field.id}"
-        value="${ingredient && ingredient[field.id] ? ingredient[field.id] : ''}"
+        value="${escapeHtml(ingredient?.[field.id])}"
         ${field.props || ''}
         ${(isEditing && field.id === 'id') ? 'readonly' : ''}
       >

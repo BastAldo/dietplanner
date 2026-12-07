@@ -4,6 +4,8 @@ import { EXERCISE_FIELDS } from '../../config/forms.js';
 import { log } from '../../utils/logger.js';
 import { openWorkoutEditorModal } from './workoutEditorModal.js';
 import { showNotification } from '../notifications.js';
+import { escapeHtml } from '../../utils/html.js';
+import { getExecutionMode } from '../../core/trainer/queueBuilder.js';
 
 const EXECUTION_MODES = {
   GUIDED_TEMPO: 'guided_tempo',
@@ -28,15 +30,12 @@ function toggleFormFields(form, mode) {
   }
 }
 
-function renderExerciseForm(body, exercise, context) {
+export function renderExerciseForm(body, exercise, context) {
   const isLibraryContext = context === 'library';
   const isEditing = exercise !== null;
 
-  // Normalizza i dati dell'esercizio per la prima apertura
-  let currentMode = exercise?.execution_mode || EXECUTION_MODES.GUIDED_TEMPO;
-  if (exercise?.type === 'time' && !exercise?.execution_mode) {
-    currentMode = EXECUTION_MODES.GUIDED_STATIC;
-  }
+  // Normalizza i dati dell'esercizio per la prima apertura (stessa regola della coda e del trainer)
+  const currentMode = getExecutionMode(exercise);
 
   // Costruisci il form dinamicamente
   let formHTML = '<form id="exercise-editor-form" class="biometrics-form">';
@@ -64,15 +63,18 @@ function renderExerciseForm(body, exercise, context) {
     const inputId = `ex-edit-${field.id.replace('.', '-')}`;
     const isReadonly = (isEditing && field.id === 'id') && isLibraryContext;
 
+    // I valori possono arrivare da un hub esterno (virgolette, </textarea>): vanno escapati. Lo zero è un valore
+    // valido (tenuta 0 s, peso 0 kg) e deve restare visibile: escapeHtml dà '' solo per null/undefined.
+    const selectedValue = field.id === 'execution_mode' ? currentMode : currentValue;
     let fieldInputHTML = '';
     if (field.type === 'select') {
       fieldInputHTML = `<select id="${inputId}" name="${field.id}" ${field.props || ''}>
-        ${field.options.map(opt => `<option value="${opt.value}" ${currentValue === opt.value ? 'selected' : ''}>${UI_TEXT[opt.label] || opt.label}</option>`).join('')}
+        ${field.options.map(opt => `<option value="${opt.value}" ${selectedValue === opt.value ? 'selected' : ''}>${UI_TEXT[opt.label] || opt.label}</option>`).join('')}
       </select>`;
     } else if (field.type === 'textarea') {
-      fieldInputHTML = `<textarea id="${inputId}" name="${field.id}" ${field.props || ''}>${currentValue || ''}</textarea>`;
+      fieldInputHTML = `<textarea id="${inputId}" name="${field.id}" ${field.props || ''}>${escapeHtml(currentValue)}</textarea>`;
     } else {
-      fieldInputHTML = `<input type="${field.type}" id="${inputId}" name="${field.id}" value="${currentValue || ''}" ${field.props || ''} ${isReadonly ? 'readonly' : ''}>`;
+      fieldInputHTML = `<input type="${field.type}" id="${inputId}" name="${field.id}" value="${escapeHtml(currentValue)}" ${field.props || ''} ${isReadonly ? 'readonly' : ''}>`;
     }
 
     const fieldGroupHTML = `<div class="form-group" style="${field.grid ? `grid-column: ${field.grid};` : ''}">
@@ -124,6 +126,50 @@ function renderExerciseForm(body, exercise, context) {
       toggleFormFields(form, e.target.value);
     });
   }
+}
+
+// Legge e valida i valori del modulo "planner". `fields` ha le stringhe dei campi come arrivano dal form;
+// restituisce { values } da salvare oppure { error } con il messaggio per l'utente. Non tocca il DOM.
+// Il tasto Salva è fuori dal form: min e required del browser non si applicano, quindi i controlli stanno qui.
+// Senza serie o senza ripetizioni/durata la coda dell'allenamento salterebbe l'esercizio o chiuderebbe le serie subito.
+export function parsePlannerValues(fields, exercise) {
+  const mode = fields.execution_mode;
+  const sets = parseInt(fields.defaultSets, 10);
+  if (!Number.isInteger(sets) || sets < 1) return { error: 'Le serie devono essere almeno 1.' };
+
+  // Recupero e peso vuoti valgono 0; i decimali dei tempi (step 0.5) non vanno troncati.
+  const nonNegative = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
+  const values = {
+    execution_mode: mode,
+    defaultSets: sets,
+    defaultRest: nonNegative(parseInt(fields.defaultRest, 10)),
+    defaultWeight: nonNegative(parseFloat(fields.defaultWeight)),
+    defaultReps: null,
+    defaultDuration: null,
+    defaultRepsMin: null,
+    defaultRepsMax: null,
+    defaultTempo: exercise.defaultTempo // Preserva l'oggetto tempo se esiste
+  };
+
+  if (mode === EXECUTION_MODES.GUIDED_TEMPO) {
+    const reps = parseInt(fields.defaultReps, 10);
+    if (!Number.isInteger(reps) || reps < 1) return { error: 'Le ripetizioni devono essere almeno 1.' };
+    values.defaultReps = reps;
+    values.defaultTempo = {
+      up: nonNegative(parseFloat(fields.tempoUp)),
+      hold: nonNegative(parseFloat(fields.tempoHold)),
+      down: nonNegative(parseFloat(fields.tempoDown))
+    };
+  } else if (mode === EXECUTION_MODES.GUIDED_STATIC) {
+    const duration = parseInt(fields.defaultDuration, 10);
+    if (!Number.isInteger(duration) || duration < 1) return { error: 'La durata deve essere almeno 1 secondo.' };
+    values.defaultDuration = duration;
+  } else if (mode === EXECUTION_MODES.LOGGING) {
+    const optional = (testo) => { const n = parseInt(testo, 10); return Number.isFinite(n) ? n : null; };
+    values.defaultRepsMin = optional(fields.defaultRepsMin);
+    values.defaultRepsMax = optional(fields.defaultRepsMax);
+  }
+  return { values };
 }
 
 function renderLogForm(body, exercise) {
@@ -190,32 +236,26 @@ export function openExerciseEditorModal(config) {
 
       saveHandler = (e) => {
           e.preventDefault();
-          const newValues = {
-              execution_mode: form.elements.execution_mode.value,
-              defaultSets: parseInt(form.elements.defaultSets.value),
-              defaultRest: parseInt(form.elements.defaultRest.value),
-              defaultWeight: parseFloat(form.elements.defaultWeight.value),
-              defaultReps: null,
-              defaultDuration: null,
-              defaultRepsMin: null,
-              defaultRepsMax: null,
-              defaultTempo: exercise.defaultTempo // Preserva l'oggetto tempo se esiste
-          };
-
-          if (newValues.execution_mode === EXECUTION_MODES.GUIDED_TEMPO) {
-              newValues.defaultReps = parseInt(form.elements.defaultReps.value);
-              newValues.defaultTempo = {
-                  up: parseInt(form.elements['defaultTempo.up'].value),
-                  hold: parseInt(form.elements['defaultTempo.hold'].value),
-                  down: parseInt(form.elements['defaultTempo.down'].value)
-              };
-          } else if (newValues.execution_mode === EXECUTION_MODES.GUIDED_STATIC) {
-              newValues.defaultDuration = parseInt(form.elements.defaultDuration.value);
-          } else if (newValues.execution_mode === EXECUTION_MODES.LOGGING) {
-              newValues.defaultRepsMin = parseInt(form.elements.defaultRepsMin.value);
-              newValues.defaultRepsMax = parseInt(form.elements.defaultRepsMax.value);
+          const el = form.elements;
+          const parsed = parsePlannerValues({
+              execution_mode: el.execution_mode.value,
+              defaultSets: el.defaultSets.value,
+              defaultRest: el.defaultRest.value,
+              defaultWeight: el.defaultWeight.value,
+              defaultReps: el.defaultReps.value,
+              defaultDuration: el.defaultDuration.value,
+              defaultRepsMin: el.defaultRepsMin.value,
+              defaultRepsMax: el.defaultRepsMax.value,
+              tempoUp: el['defaultTempo.up'].value,
+              tempoHold: el['defaultTempo.hold'].value,
+              tempoDown: el['defaultTempo.down'].value
+          }, exercise);
+          if (parsed.error) {
+              showNotification(parsed.error, 'error');
+              return; // Il modale resta aperto: Salva funziona di nuovo dopo la correzione
           }
-          
+          const newValues = parsed.values;
+
           const updatedExercise = { ...exercise, ...newValues };
 
           if (onSaveCallback) {
@@ -283,6 +323,8 @@ export function openExerciseEditorModal(config) {
   }
 
   saveBtn.replaceWith(saveBtn.cloneNode(true));
-  document.getElementById('exercise-editor-save-btn').addEventListener('click', saveHandler, { once: true });
+  // Niente { once: true }: dopo un errore di validazione il modale resta aperto e Salva deve funzionare ancora.
+  // I listener non si accumulano perché a ogni apertura il pulsante è già sostituito da una copia pulita.
+  document.getElementById('exercise-editor-save-btn').addEventListener('click', saveHandler);
   modal.classList.remove('modal-hidden');
 }

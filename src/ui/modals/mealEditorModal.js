@@ -4,15 +4,47 @@ import { showNotification } from '../notifications.js';
 import { log } from '../../utils/logger.js';
 import { ALL_MEAL_TYPES } from '../../utils/constants.js';
 import { renderIcon } from '../icons.js';
-import { processMealsWithMacros } from '../../core/calorieCalculator.js';
+import { processMealsWithMacros, gramsRange } from '../../core/calorieCalculator.js';
+import { escapeHtml } from '../../utils/html.js';
 
 let tempIngredients = [];
 let isEditingMode = false;
 
+const isNumero = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * Primo problema che impedisce di salvare un pasto, come messaggio in italiano; null se è salvabile.
+ * Un pasto senza tipo non compare in nessuno slot del planner; un ingrediente senza quantità conta 0 kcal.
+ */
+export function validateMealDraft(meal, ingredientList = []) {
+  if (!meal.id || !meal.nomePasto) return 'ID e Nome Pasto sono obbligatori.';
+  if (!meal.tipoPasto || meal.tipoPasto.length === 0) {
+    return 'Scegli almeno un tipo di pasto: senza, il pasto non compare in nessuno slot del planner.';
+  }
+  for (const item of meal.ingredienti || []) {
+    const data = ingredientList.find(ing => ing.id === item.id);
+    const nome = data?.nome || item.id;
+    if (gramsRange(item, data)) continue;
+    if (isNumero(item.quantita_pezzi)) return `"${nome}" è indicato a pezzi ma l'ingrediente non ha i grammi per pezzo: scrivi i grammi.`;
+    return `Indica la quantità di "${nome}" (grammi o pezzi).`;
+  }
+  return null;
+}
+
+/** Segnaposto del campo Grammi: se la quantità è un intervallo (quantita_g_min/max) lo mostra invece di un campo vuoto. */
+export function gramsPlaceholder(item) {
+  if (isNumero(item.quantita_g)) return 'Grammi';
+  const { quantita_g_min: min, quantita_g_max: max } = item;
+  if (isNumero(min) && isNumero(max)) return min === max ? `${min}` : `${min}-${max}`;
+  if (isNumero(min)) return `${min}`;
+  if (isNumero(max)) return `${max}`;
+  return 'Grammi';
+}
+
 function renderIngredientRows() {
   const listContainer = document.getElementById('meal-editor-ingredients-list');
   const { masterIngredientList } = getState();
-  const optionsHtml = masterIngredientList.map(ing => `<option value="${ing.id}">${ing.nome}</option>`).join('');
+  const optionsHtml = masterIngredientList.map(ing => `<option value="${escapeHtml(ing.id)}">${escapeHtml(ing.nome)}</option>`).join('');
 
   if (tempIngredients.length === 0) {
     listContainer.innerHTML = `<p class="placeholder-text">Aggiungi il primo ingrediente al tuo pasto.</p>`;
@@ -20,8 +52,8 @@ function renderIngredientRows() {
     listContainer.innerHTML = tempIngredients.map((item, index) => `
       <div class="meal-editor-ingredient-row" data-index="${index}">
         <select name="ingredient_${index}" required>${optionsHtml}</select>
-        <input type="number" name="quantita_g_${index}" placeholder="Grammi" min="0" value="${item.quantita_g || ''}" class="quantita_g">
-        <input type="number" name="quantita_pezzi_${index}" placeholder="Pezzi" min="0" value="${item.quantita_pezzi || ''}" class="quantita_pezzi">
+        <input type="number" name="quantita_g_${index}" placeholder="${escapeHtml(gramsPlaceholder(item))}" min="0" value="${escapeHtml(item.quantita_g || '')}" class="quantita_g">
+        <input type="number" name="quantita_pezzi_${index}" placeholder="Pezzi" min="0" value="${escapeHtml(item.quantita_pezzi || '')}" class="quantita_pezzi">
         <button type="button" class="btn-remove-ingredient">${renderIcon('TRASH', { width: 18, height: 18 })}</button>
       </div>
     `).join('');
@@ -133,8 +165,9 @@ function handleFormSubmit(e) {
     mealData.tipoPasto.push(chip.dataset.value);
   });
 
-  if (!mealData.id || !mealData.nomePasto) {
-    showNotification('ID e Nome Pasto sono obbligatori.', 'error');
+  const problem = validateMealDraft(mealData, getState().masterIngredientList);
+  if (problem) {
+    showNotification(problem, 'error');
     return;
   }
 
@@ -176,8 +209,10 @@ export function openMealEditorModal(meal = null) {
 
   // Populate meal type chips
   const tipoPastoContainer = document.getElementById('meal-edit-tipoPasto-container');
+  // 'Tutti' (stringa) vale per ogni slot: si accendono tutti i chip, altrimenti salvando il tipo andrebbe perso.
+  const isActiveType = (type) => meal?.tipoPasto === 'Tutti' || (Array.isArray(meal?.tipoPasto) ? meal.tipoPasto.includes(type) : meal?.tipoPasto === type);
   tipoPastoContainer.innerHTML = ALL_MEAL_TYPES.map(type => `
-    <div class="meal-type-chip ${meal?.tipoPasto?.includes(type) ? 'active' : ''}" data-value="${type}">
+    <div class="meal-type-chip ${isActiveType(type) ? 'active' : ''}" data-value="${type}">
       ${type}
     </div>
   `).join('');

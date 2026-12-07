@@ -6,6 +6,8 @@ const initialWorkoutState = {
   status: 'idle', // idle, running, paused, finished
   phaseTimeElapsed: 0,
   lastTimerDuration: 0, // Stores the actual elapsed time from the last timer animation
+  workMs: 0, // Tempo effettivo di movimento/tenuta della serie in corso (si azzera quando la serie viene registrata)
+  restMs: 0, // Tempo di recupero effettivamente trascorso in tutto l'allenamento
   startTime: 0,
   setsData: [], // Array to store data for each completed set
   isAudioEnabled: true,

@@ -53,16 +53,21 @@ export function calculateWorkoutCalories(workoutSummary, userProfile, userWeight
     // Usa il MET specifico dell'esercizio se disponibile, altrimenti un MET generico per "strength training"
     const met = exercise.met_value || (metBaseline * 3.5); // 3.5 è un MET generico per pesi
     
-    // totalTime for each exercise is in milliseconds (solo per modalità guidate)
-    let durationHours = exercise.totalTime / (1000 * 60 * 60);
+    // totalTime for each exercise is in milliseconds (movimento/tenuta cronometrati nelle modalità guidate)
+    const setsData = exercise.setsData || [];
+    let activeSeconds = (exercise.totalTime || 0) / 1000;
 
-    // Per la modalità 'logging', la durata non è tracciata, quindi stimiamo
-    if (durationHours === 0 && exercise.setsData.length > 0) {
-      // Stima: 2.5 secondi per rep + riposo
-      const activeTimeSeconds = exercise.setsData.reduce((acc, set) => acc + (set.reps * 2.5), 0);
-      const restTimeSeconds = (exercise.setsData.length - 1) * exercise.defaultRest;
-      durationHours = (activeTimeSeconds + restTimeSeconds) / 3600;
+    // Per la modalità 'logging' la durata non è tracciata, quindi stimiamo 2.5 secondi per rep
+    if (activeSeconds === 0 && setsData.length > 0) {
+      activeSeconds = setsData.reduce((acc, set) => acc + ((set.reps || 0) * 2.5), 0);
     }
+
+    // Il recupero tra le serie conta in entrambe le modalità, altrimenti lo stesso allenamento darebbe kcal diverse
+    // a seconda di come lo si registra (e i MET da pesi comprendono le pause). Un riposo non numerico vale 0.
+    const restSeconds = setsData.length > 0
+      ? (setsData.length - 1) * (Number(exercise.defaultRest) || 0)
+      : 0;
+    const durationHours = (activeSeconds + restSeconds) / 3600;
 
     if (typeof met === 'number' && met > 0 && durationHours > 0) {
       // Formula: Kcal = MET * Peso(kg) * Durata(ore)

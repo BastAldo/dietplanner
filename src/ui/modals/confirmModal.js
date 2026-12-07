@@ -20,16 +20,25 @@ export function showConfirmModal(options) {
   const confirmModal = document.getElementById('confirm-modal');
   confirmModal.querySelector('#confirm-modal-title').textContent = title;
   
+  // Messaggio e input si costruiscono col DOM: i messaggi contengono nomi scelti dall'utente o importati (con markup resterebbero HTML).
   const modalBody = confirmModal.querySelector('.modal-body');
-  modalBody.innerHTML = `<p id="confirm-modal-message">${message}</p>`; // Pulisci e imposta messaggio
+  modalBody.textContent = ''; // Pulisci
+  const messageEl = document.createElement('p');
+  messageEl.id = 'confirm-modal-message';
+  messageEl.textContent = message;
+  modalBody.appendChild(messageEl);
 
   // Aggiungi input se richiesto
   if (input) {
-    modalBody.innerHTML += `
-      <div class="form-group">
-        <input type="text" id="confirm-modal-input" placeholder="${input.placeholder || ''}" value="${input.value || ''}">
-      </div>
-    `;
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    const inputEl = document.createElement('input');
+    inputEl.type = 'text';
+    inputEl.id = 'confirm-modal-input';
+    inputEl.placeholder = input.placeholder || '';
+    inputEl.value = input.value || '';
+    group.appendChild(inputEl);
+    modalBody.appendChild(group);
   }
   
   const footer = confirmModal.querySelector('.modal-footer');
@@ -77,10 +86,15 @@ export function showConfirmModal(options) {
         }
       }
       
-      if (btnConfig.callback) {
-        btnConfig.callback(inputValue); // Passa il valore dell'input al callback
-      }
+      // Si chiude PRIMA del callback: un callback che apre un altro modale (stesso elemento) non deve vederselo chiudere,
+      // e se il callback lancia un errore il modale non resta aperto sopra la pagina.
       cleanup();
+      try {
+        btnConfig.callback?.(inputValue); // Passa il valore dell'input al callback
+      } catch (err) {
+        console.error(err);
+        showNotification(err?.message || 'Operazione non riuscita.', 'error');
+      }
     }, { once: false }); // Rimosso 'once: true' per permettere la validazione
     footer.appendChild(button);
   });

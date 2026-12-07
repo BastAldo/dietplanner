@@ -48,6 +48,12 @@ function interpretTemplate(template, exercise, context) {
   return queue;
 }
 
+// Modalità di esecuzione di un esercizio: unico punto in cui si decide, per coda, trainer ed editor.
+// Senza `execution_mode` (formato legacy) un esercizio `type: 'time'` è una tenuta, gli altri sono a tempo guidato.
+export function getExecutionMode(exercise) {
+  return exercise?.execution_mode || (exercise?.type === 'time' ? 'guided_static' : 'guided_tempo');
+}
+
 export function buildFullWorkoutQueue(exercisePlan) {
   const fullQueue = [];
 
@@ -57,9 +63,11 @@ export function buildFullWorkoutQueue(exercisePlan) {
   }
 
   exercisePlan.forEach((exercise, exerciseIndex) => {
-    const execution_mode = exercise.execution_mode || 'guided_tempo'; // Default a 'guided_tempo'
+    const execution_mode = getExecutionMode(exercise);
+    // Serie mancanti o non numeriche (dati di un pacchetto o un campo svuotato) non cancellano l'esercizio: almeno una.
+    const totalSets = Math.max(1, Math.floor(Number(exercise.defaultSets)) || 1);
 
-    for (let set = 1; set <= exercise.defaultSets; set++) {
+    for (let set = 1; set <= totalSets; set++) {
       const context = {
         exercise,
         set,
@@ -72,7 +80,7 @@ export function buildFullWorkoutQueue(exercisePlan) {
       if (execution_mode === 'guided_tempo') {
           fullQueue.push(...interpretTemplate(TEMPO_GUIDED_FLOW, exercise, context));
       } else if (execution_mode === 'guided_static') {
-          fullQueue.push({ type: 'static_hold', duration_ms: exercise.defaultDuration * 1000, context });
+          fullQueue.push({ type: 'static_hold', duration_ms: Math.max(0, Number(exercise.defaultDuration) || 0) * 1000, context });
           fullQueue.push({ type: 'set_completed', context });
       } else if (execution_mode === 'logging') { // Sostituisce 'manual_reps'
           fullQueue.push({ type: 'logging', context }); // Nuova fase 'logging'
@@ -80,7 +88,7 @@ export function buildFullWorkoutQueue(exercisePlan) {
       }
 
       // Add rest period
-      const isLastSetOfExercise = set === exercise.defaultSets;
+      const isLastSetOfExercise = set === totalSets;
       const isLastExercise = exerciseIndex === exercisePlan.length - 1;
 
       if (!isLastSetOfExercise || !isLastExercise) {

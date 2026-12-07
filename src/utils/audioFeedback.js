@@ -1,5 +1,6 @@
 let audioContext = null;
-const synth = window.speechSynthesis;
+// Senza Web Speech API (alcuni WebView, browser minimali) l'app deve partire lo stesso: la voce diventa un no-op.
+const synth = globalThis.speechSynthesis || null;
 let voices = [];
 
 function getAudioContext() {
@@ -14,11 +15,12 @@ function getAudioContext() {
 }
 
 function loadVoices() {
+  if (!synth) return;
   voices = synth.getVoices().filter(v => v.lang.startsWith('it'));
 }
 loadVoices();
-if (speechSynthesis.onvoiceschanged !== undefined) {
-  speechSynthesis.onvoiceschanged = loadVoices;
+if (synth && synth.onvoiceschanged !== undefined) {
+  synth.onvoiceschanged = loadVoices;
 }
 
 
@@ -61,6 +63,10 @@ function playSound(type) {
 
 export function speak(text) {
   return new Promise((resolve) => {
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+      resolve(); // Nessuna voce disponibile: non si blocca la coda dell'allenamento
+      return;
+    }
     if (synth.speaking) {
       synth.cancel();
     }

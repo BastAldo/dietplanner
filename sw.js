@@ -1,7 +1,21 @@
-const CACHE_NAME = 'healtypro-v20';
+// Service worker di HealtyPro: l'app shell resta disponibile offline.
+//
+// Strategia:
+// - file dell'app (stessa origine): rete prima, con revalidazione (`no-cache`: la HTTP cache di GitHub Pages dura
+//   10 minuti), e copia in cache a ogni risposta riuscita; la cache serve solo senza rete. Una nuova release arriva
+//   quindi alla prima apertura online, senza alzare a mano nessuna versione.
+// - librerie CDN (versione fissa nell'URL): cache prima.
+// - tutto il resto (hub dei pacchetti, immagini di terzi) non passa di qui.
+// CACHE_NAME serve solo a ripulire le copie vecchie quando cambia l'elenco dei file. L'elenco è controllato da
+// tests/unit/pwa.test.mjs: ogni modulo importato da src/main.js deve esserci, e nessun file vuoto o inesistente.
+const CACHE_NAME = 'healtypro-v21';
+const CACHE_PREFIX = 'healtypro-';
 const APP_SHELL_FILES = [
   '.',
   'index.html',
+  'manifest.json',
+  'favicon.ico',
+  'icon.svg',
   'styles/base.css',
   'styles/planner.css',
   'styles/progress.css',
@@ -28,18 +42,22 @@ const APP_SHELL_FILES = [
   'src/api/configService.js',
   'src/config/forms.js',
   'src/config/uiText.js',
+  'src/config/trainerFlows.js',
   'src/core/state.js',
   'src/core/calculations.js',
-  'src/core/validation.js',
+  'src/core/calorieCalculator.js',
+  'src/core/dayTotals.js',
+  'src/core/importer.js',
+  'src/core/weightTrend.js',
   'src/core/trainer.js',
   'src/core/trainer/state.js',
   'src/core/trainer/queueBuilder.js',
-  'src/core/trainer/machine.js',
   'src/core/trainer/animation.js',
   'src/ui/interactions/globalInteractions.js',
   'src/ui/interactions/plannerInteractions.js',
   'src/ui/interactions/profileInteractions.js',
   'src/ui/interactions/progressInteractions.js',
+  'src/ui/interactions/chartsInteractions.js',
   'src/ui/interactions/debriefingInteractions.js',
   'src/ui/interactions/goalsInteractions.js',
   'src/ui/interactions/libraryInteractions.js',
@@ -55,6 +73,8 @@ const APP_SHELL_FILES = [
   'src/ui/modals/workoutEditorModal.js',
   'src/ui/modals/ingredientEditorModal.js',
   'src/ui/modals/mealEditorModal.js',
+  'src/ui/modals/manualWorkoutModal.js',
+  'src/ui/modals/packagePreviewModal.js',
   'src/ui/plannerRenderer.js',
   'src/ui/pageRenderers.js',
   'src/ui/charts.js',
@@ -64,51 +84,96 @@ const APP_SHELL_FILES = [
   'src/ui/components/TrainerComponent.js',
   'src/utils/constants.js',
   'src/utils/formatters.js',
+  'src/utils/html.js',
   'src/utils/logger.js',
   'src/utils/audioFeedback.js',
+  'src/utils/serviceWorker.js',
   'icons/icon-192x192.png',
-  'icons/icon-512x512.png',
-  'screenshots/screen_desktop.png',
-  'screenshots/screen_mobile.png'
+  'icons/icon-512x512.png'
 ];
 
+// Stesse URL di index.html (controllate dal test).
+const CDN_LIBS = [
+  'https://cdn.jsdelivr.net/npm/marked@18.4.0/lib/marked.umd.js',
+  'https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js',
+  'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@2.0.1/dist/chartjs-adapter-date-fns.bundle.min.js',
+  'https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js'
+];
+
+// Gli URL relativi si risolvono rispetto a sw.js, così l'app funziona sotto /dietplanner/ come alla radice.
+const fromWorker = (file) => new URL(file, self.location).href;
+
+const NETWORK_TIMEOUT_MS = 4000;
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('Opened cache and caching app shell');
-        return cache.addAll(APP_SHELL_FILES);
-      })
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // `reload` salta la HTTP cache: la copia è quella appena pubblicata, non una di 10 minuti fa.
+    await cache.addAll(APP_SHELL_FILES.map((file) => new Request(fromWorker(file), { cache: 'reload' })));
+    // Le librerie a parte: un CDN irraggiungibile non deve impedire l'installazione (si ritenta alla prima richiesta).
+    await Promise.allSettled(CDN_LIBS.map(async (url) => {
+      const response = await fetch(url, { mode: 'cors' });
+      if (response.ok) await cache.put(url, response);
+    }));
+    // Il nuovo worker prende il posto del vecchio senza aspettare la chiusura di tutte le schede.
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.filter((cacheName) => {
-          return cacheName !== CACHE_NAME;
-        }).map(cacheName => caches.delete(cacheName))
-      );
-    })
-  );
+  event.waitUntil((async () => {
+    // Solo le cache di questa app: sulla stessa origine (github.io) possono esserci altri progetti.
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('fetch', (event) => {
-  // Use a cache-first strategy for app shell files
-  if (APP_SHELL_FILES.some(file => event.request.url.endsWith(file))) {
-      event.respondWith(
-          caches.match(event.request).then(response => {
-              return response || fetch(event.request);
-          })
-      );
-      return;
+async function networkFirst(event) {
+  const { request } = event;
+  const cache = await caches.open(CACHE_NAME);
+  const rete = fetch(request, { cache: 'no-cache' }).then((response) => {
+    if (response.status === 200) event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+    return response;
+  });
+  rete.catch(() => {}); // se si è già risposto con la cache, un errore di rete dopo non va segnalato
+  try {
+    // Rete lenta o bloccata: dopo NETWORK_TIMEOUT_MS si risponde con la copia in cache, se c'è; altrimenti si aspetta la rete.
+    const lenta = new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS, 'timeout'));
+    const primo = await Promise.race([rete, lenta]);
+    if (primo !== 'timeout') return primo;
+    const copia = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    return copia || await rete;
+  } catch (error) {
+    // Offline: la copia in cache; per una pagina (anche con altri parametri) l'index.html dell'app.
+    const isPage = request.mode === 'navigate';
+    const cached = await cache.match(request, { ignoreSearch: isPage })
+      || (isPage ? await cache.match(fromWorker('index.html')) : undefined);
+    // respondWith() vuole sempre una Response: senza copia è un normale errore di rete.
+    return cached || Response.error();
   }
+}
 
-  // Use a network-first strategy for external resources like manifests
-  event.respondWith(
-      fetch(event.request).catch(() => {
-          return caches.match(event.request);
-      })
-  );
+async function cacheFirst(event) {
+  const { request } = event;
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  // La richiesta della pagina è senza CORS (risposta opaca, non salvabile bene): si riscarica con CORS.
+  const response = await fetch(request.url, { mode: 'cors' });
+  if (response.ok) event.waitUntil(cache.put(request.url, response.clone()).catch(() => {}));
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  if (new URL(request.url).origin === self.location.origin) {
+    event.respondWith(networkFirst(event));
+  } else if (CDN_LIBS.includes(request.url)) {
+    event.respondWith(cacheFirst(event));
+  }
 });
