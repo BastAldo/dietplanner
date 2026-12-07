@@ -187,3 +187,8 @@
   background-size: 1em;
   padding-right: 2.5rem;
 }
+
+/* Origine del valore di un ingrediente */
+.origin-badge { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 6px; font-size: 0.72rem; font-weight: bold; vertical-align: middle; cursor: help; }
+.origin-utente { color: #0d47a1; background: #bbdefb; }
+.origin-sostituito { color: #4e342e; background: #ffe082; }

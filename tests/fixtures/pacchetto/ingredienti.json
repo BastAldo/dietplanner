@@ -7,7 +7,8 @@
 			"prot_per_100g": 10.7,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 0.0,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/182010"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/182010",
+			"origine": "corretto"
 		},
 		{
 			"id": "banana",
@@ -17,7 +18,8 @@
 			"prot_per_100g": 1.2,
 			"carb_per_100g": 17.4,
 			"fat_per_100g": 0.3,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/007510"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/007510",
+			"origine": "corretto"
 		},
 		{
 			"id": "b_soia_secca",
@@ -26,7 +28,8 @@
 			"prot_per_100g": 47.0,
 			"carb_per_100g": 20.9,
 			"fat_per_100g": 1.2,
-			"rif": "BDA IEO bda.ieo.it, codice 702207 (soia, bistecca: proteine di soia testurizzate secche; fibra 17.5 g). Meglio l'etichetta del prodotto usato"
+			"rif": "BDA IEO bda.ieo.it, codice 702207 (soia, bistecca: proteine di soia testurizzate secche; fibra 17.5 g). Meglio l'etichetta del prodotto usato",
+			"origine": "corretto"
 		},
 		{
 			"id": "fagioli",
@@ -35,7 +38,8 @@
 			"prot_per_100g": 6.0,
 			"carb_per_100g": 12.5,
 			"fat_per_100g": 0.6,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004210"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004210",
+			"origine": "corretto"
 		},
 		{
 			"id": "fette_biscottate",
@@ -45,7 +49,9 @@
 			"fonte": "utente",
 			"prot_per_100g": 11.3,
 			"carb_per_100g": 77.0,
-			"fat_per_100g": 6.0
+			"fat_per_100g": 6.0,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente"
 		},
 		{
 			"id": "fiocchi_latte",
@@ -54,7 +60,8 @@
 			"prot_per_100g": 11.0,
 			"carb_per_100g": 2.0,
 			"fat_per_100g": 4.5,
-			"rif": "Valore di etichetta tipico, in tolleranza con le tabelle (VERIFICA.md 26/10/2026)"
+			"rif": "Valore di etichetta tipico, in tolleranza con le tabelle (VERIFICA.md 26/10/2026)",
+			"origine": "originale"
 		},
 		{
 			"id": "fiocchi_latte_light",
@@ -63,7 +70,9 @@
 			"fonte": "utente",
 			"prot_per_100g": 13.5,
 			"carb_per_100g": 1.0,
-			"fat_per_100g": 0.8
+			"fat_per_100g": 0.8,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente"
 		},
 		{
 			"id": "grana_padano_ins",
@@ -73,7 +82,9 @@
 			"fonte": "utente",
 			"prot_per_100g": 33.0,
 			"carb_per_100g": 0.0,
-			"fat_per_100g": 29.0
+			"fat_per_100g": 29.0,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente"
 		},
 		{
 			"id": "lupini",
@@ -82,7 +93,8 @@
 			"prot_per_100g": 16.4,
 			"carb_per_100g": 7.1,
 			"fat_per_100g": 2.4,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004600"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004600",
+			"origine": "corretto"
 		},
 		{
 			"id": "mandorle",
@@ -91,7 +103,8 @@
 			"prot_per_100g": 22.0,
 			"carb_per_100g": 4.6,
 			"fat_per_100g": 55.3,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008540"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008540",
+			"origine": "corretto"
 		},
 		{
 			"id": "noci",
@@ -101,7 +114,8 @@
 			"prot_per_100g": 14.3,
 			"carb_per_100g": 5.1,
 			"fat_per_100g": 68.1,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008570"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008570",
+			"origine": "corretto"
 		},
 		{
 			"id": "olio_evo",
@@ -110,7 +124,8 @@
 			"prot_per_100g": 0.0,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 99.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009210"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009210",
+			"origine": "corretto"
 		},
 		{
 			"id": "orata",
@@ -119,7 +134,8 @@
 			"prot_per_100g": 19.7,
 			"carb_per_100g": 1.2,
 			"fat_per_100g": 8.4,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121730"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121730",
+			"origine": "corretto"
 		},
 		{
 			"id": "pane",
@@ -128,7 +144,8 @@
 			"prot_per_100g": 8.1,
 			"carb_per_100g": 59.5,
 			"fat_per_100g": 0.5,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000530"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000530",
+			"origine": "corretto"
 		},
 		{
 			"id": "parmigiano",
@@ -137,7 +154,8 @@
 			"prot_per_100g": 32.4,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 29.7,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166000"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166000",
+			"origine": "corretto"
 		},
 		{
 			"id": "petto_pollo",
@@ -146,7 +164,8 @@
 			"prot_per_100g": 23.3,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 0.8,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/106500"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/106500",
+			"origine": "corretto"
 		},
 		{
 			"id": "piadina",
@@ -157,7 +176,15 @@
 			"carb_per_100g": 52.0,
 			"fat_per_100g": 6.1,
 			"rif": "Etichetta Action art. 2527759 'Wrap per dürüm' (6 pz, 600 g)",
-			"g_per_pezzo": 100
+			"g_per_pezzo": 100,
+			"dato_utente_sostituito": {
+				"kcal_per_100g": 306,
+				"prot_per_100g": 6.5,
+				"carb_per_100g": 49.5,
+				"fat_per_100g": 13.5,
+				"motivo": "Su indicazione dell'utente (26/10/2026) la piadina è sostituita dal wrap Action che compra, intero da 100 g."
+			},
+			"origine": "corretto"
 		},
 		{
 			"id": "piselli_scatola",
@@ -166,7 +193,8 @@
 			"prot_per_100g": 5.3,
 			"carb_per_100g": 11.1,
 			"fat_per_100g": 0.6,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004720"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004720",
+			"origine": "corretto"
 		},
 		{
 			"id": "prodotto_ricetta_pollo_vegetale_v4_2",
@@ -177,7 +205,8 @@
 			"carb_per_100g": 12.7,
 			"fat_per_100g": 4.6,
 			"rif": "Calcolato dalla ricetta BastAldo/bio ricette/00001.md (70 g glutine USDA 168147, 70 g cannellini CREA 004210, 5 g olio CREA 009210). Da confermare con l'etichetta della farina di glutine usata",
-			"g_per_pezzo": 145
+			"g_per_pezzo": 145,
+			"origine": "ricetta"
 		},
 		{
 			"id": "whey",
@@ -186,7 +215,8 @@
 			"prot_per_100g": 85.0,
 			"carb_per_100g": 5.0,
 			"fat_per_100g": 4.0,
-			"rif": "Valore di etichetta tipico per whey isolate, in tolleranza (VERIFICA.md 26/10/2026)"
+			"rif": "Valore di etichetta tipico per whey isolate, in tolleranza (VERIFICA.md 26/10/2026)",
+			"origine": "originale"
 		},
 		{
 			"id": "ricotta",
@@ -196,7 +226,15 @@
 			"prot_per_100g": 8.8,
 			"carb_per_100g": 3.5,
 			"fat_per_100g": 10.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166820"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166820",
+			"dato_utente_sostituito": {
+				"kcal_per_100g": 150,
+				"prot_per_100g": 11.0,
+				"carb_per_100g": 3.0,
+				"fat_per_100g": 13.0,
+				"motivo": "Il dato non è coerente: con 11 g di proteine, 3 di carboidrati e 13 di grassi le kcal sono 173, non 150. Usato il CREA finché l'etichetta non viene ricontrollata."
+			},
+			"origine": "corretto"
 		},
 		{
 			"id": "ricotta_light",
@@ -205,7 +243,8 @@
 			"prot_per_100g": 10.0,
 			"carb_per_100g": 5.0,
 			"fat_per_100g": 5.0,
-			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)"
+			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)",
+			"origine": "originale"
 		},
 		{
 			"id": "riso",
@@ -214,7 +253,8 @@
 			"prot_per_100g": 6.7,
 			"carb_per_100g": 80.4,
 			"fat_per_100g": 0.4,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000100"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000100",
+			"origine": "corretto"
 		},
 		{
 			"id": "riso_integrale",
@@ -223,7 +263,8 @@
 			"prot_per_100g": 7.5,
 			"carb_per_100g": 77.4,
 			"fat_per_100g": 1.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000110"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000110",
+			"origine": "corretto"
 		},
 		{
 			"id": "riso_nero",
@@ -232,7 +273,9 @@
 			"fonte": "utente",
 			"prot_per_100g": 9.0,
 			"carb_per_100g": 75.0,
-			"fat_per_100g": 2.5
+			"fat_per_100g": 2.5,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente"
 		},
 		{
 			"id": "salmone",
@@ -241,7 +284,8 @@
 			"prot_per_100g": 25.0,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 9.0,
-			"rif": "Salmone affumicato d'allevamento in commercio (~172-180 kcal); le tabelle danno 147 per il selvatico (VERIFICA.md 26/10/2026)"
+			"rif": "Salmone affumicato d'allevamento in commercio (~172-180 kcal); le tabelle danno 147 per il selvatico (VERIFICA.md 26/10/2026)",
+			"origine": "originale"
 		},
 		{
 			"id": "sardine_olio_sgocc",
@@ -250,7 +294,8 @@
 			"prot_per_100g": 22.3,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 12.1,
-			"rif": "BDA IEO bda.ieo.it, codice 100137 (sardine sott'olio, sgocciolate)"
+			"rif": "BDA IEO bda.ieo.it, codice 100137 (sardine sott'olio, sgocciolate)",
+			"origine": "corretto"
 		},
 		{
 			"id": "seitan",
@@ -259,7 +304,8 @@
 			"prot_per_100g": 24.0,
 			"carb_per_100g": 5.0,
 			"fat_per_100g": 1.5,
-			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)"
+			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)",
+			"origine": "originale"
 		},
 		{
 			"id": "sgombro_olio_sgocc",
@@ -269,17 +315,26 @@
 			"prot_per_100g": 25.3,
 			"carb_per_100g": 1.0,
 			"fat_per_100g": 10.7,
-			"rif": "BDA IEO bda.ieo.it, codice 700384 (sgombro, filetti sott'olio; Fidanza 1989). Le etichette in commercio vanno da 156 a 414 kcal secondo la marca e se il valore è sgocciolato: se la marca usata è diversa, vale la sua etichetta"
+			"rif": "BDA IEO bda.ieo.it, codice 700384 (sgombro, filetti sott'olio; Fidanza 1989). Le etichette in commercio vanno da 156 a 414 kcal secondo la marca e se il valore è sgocciolato: se la marca usata è diversa, vale la sua etichetta",
+			"dato_utente_sostituito": {
+				"kcal_per_100g": 214,
+				"prot_per_100g": 25.0,
+				"carb_per_100g": 0.0,
+				"fat_per_100g": 17.0,
+				"motivo": "Il dato non è coerente: con 25 g di proteine e 17 di grassi le kcal sono 253, non 214. Usata la BDA finché l'etichetta non viene ricontrollata (sulle etichette 156-414 kcal secondo la marca e se il valore è sgocciolato)."
+			},
+			"origine": "corretto"
 		},
 		{
 			"id": "tofu",
 			"nome": "Tofu (al naturale)",
-			"kcal_per_100g": 149,
+			"kcal_per_100g": 126,
 			"fonte": "utente",
-			"prot_per_100g": 16.0,
-			"carb_per_100g": 0.7,
-			"fat_per_100g": 9.0,
-			"rif": "Open Food Facts, etichetta EAN 8027890009830 (IN's Tofu al naturale; uguale a Coop, Decò, Primia). CREA non lo ha e la BDA riporta un vecchio valore USDA di tofu morbido (81 kcal)"
+			"prot_per_100g": 12.0,
+			"carb_per_100g": 2.0,
+			"fat_per_100g": 7.0,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente. I tofu al naturale in commercio in Italia dichiarano in genere 149 kcal, P 16, G 9 (IN's, Coop, Decò, Primia su Open Food Facts): se il prodotto cambia, ricontrollare."
 		},
 		{
 			"id": "tonno_olio_sgocc",
@@ -288,7 +343,8 @@
 			"prot_per_100g": 25.2,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 10.1,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/123610"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/123610",
+			"origine": "corretto"
 		},
 		{
 			"id": "uova",
@@ -298,7 +354,8 @@
 			"prot_per_100g": 12.4,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 8.7,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/181100 (parte edibile 91%: uovo medio ~55 g sgusciato)"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/181100 (parte edibile 91%: uovo medio ~55 g sgusciato)",
+			"origine": "corretto"
 		},
 		{
 			"id": "yogurt_greco_0",
@@ -307,7 +364,8 @@
 			"prot_per_100g": 9.0,
 			"carb_per_100g": 4.0,
 			"fat_per_100g": 0.0,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/150030"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/150030",
+			"origine": "corretto"
 		},
 		{
 			"id": "avena_fiocchi",
@@ -316,7 +374,8 @@
 			"fonte": "standard",
 			"prot_per_100g": 13.5,
 			"carb_per_100g": 60.0,
-			"fat_per_100g": 7.0
+			"fat_per_100g": 7.0,
+			"origine": "originale"
 		},
 		{
 			"id": "cioccolato_fondente_90",
@@ -325,7 +384,9 @@
 			"fonte": "utente",
 			"prot_per_100g": 10.0,
 			"carb_per_100g": 18.0,
-			"fat_per_100g": 55.0
+			"fat_per_100g": 55.0,
+			"origine": "etichetta_utente",
+			"rif": "Etichetta del prodotto usato, letta e inserita dall'utente"
 		},
 		{
 			"id": "burro_arachidi_100",
@@ -335,7 +396,8 @@
 			"prot_per_100g": 24.9,
 			"carb_per_100g": 8.0,
 			"fat_per_100g": 53.7,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009010"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009010",
+			"origine": "corretto"
 		},
 		{
 			"id": "pesce_bianco",
@@ -344,7 +406,8 @@
 			"prot_per_100g": 17.0,
 			"carb_per_100g": 0.0,
 			"fat_per_100g": 0.3,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121410"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121410",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "zucchine",
@@ -355,7 +418,8 @@
 			"carb_per_100g": 1.7,
 			"fat_per_100g": 0.1,
 			"fibra_per_100g": 1.2,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005730"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005730",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "lattuga",
@@ -366,7 +430,8 @@
 			"carb_per_100g": 2.2,
 			"fat_per_100g": 0.4,
 			"fibra_per_100g": 1.5,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005410"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005410",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "rucola",
@@ -377,7 +442,8 @@
 			"carb_per_100g": 3.9,
 			"fat_per_100g": 0.3,
 			"fibra_per_100g": 0.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005460"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005460",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "spinaci",
@@ -388,7 +454,8 @@
 			"carb_per_100g": 2.9,
 			"fat_per_100g": 0.7,
 			"fibra_per_100g": 1.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005700"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005700",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "broccoli",
@@ -399,7 +466,8 @@
 			"carb_per_100g": 3.1,
 			"fat_per_100g": 0.4,
 			"fibra_per_100g": 3.1,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005110"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005110",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "finocchi",
@@ -410,7 +478,8 @@
 			"carb_per_100g": 1.5,
 			"fat_per_100g": 0.0,
 			"fibra_per_100g": 2.2,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005320"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005320",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "carote",
@@ -421,7 +490,8 @@
 			"carb_per_100g": 7.6,
 			"fat_per_100g": 0.2,
 			"fibra_per_100g": 3.1,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005150"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005150",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "peperoni",
@@ -432,7 +502,8 @@
 			"carb_per_100g": 4.2,
 			"fat_per_100g": 0.3,
 			"fibra_per_100g": 1.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005600"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005600",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "melanzane",
@@ -443,7 +514,8 @@
 			"carb_per_100g": 2.6,
 			"fat_per_100g": 0.4,
 			"fibra_per_100g": 2.6,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005500"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005500",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "fagiolini",
@@ -454,7 +526,8 @@
 			"carb_per_100g": 2.4,
 			"fat_per_100g": 0.1,
 			"fibra_per_100g": 2.9,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004310"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004310",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "cavolfiore",
@@ -465,7 +538,8 @@
 			"carb_per_100g": 2.7,
 			"fat_per_100g": 0.2,
 			"fibra_per_100g": 2.4,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005160"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005160",
+			"origine": "aggiunto"
 		},
 		{
 			"id": "cetrioli",
@@ -476,7 +550,8 @@
 			"carb_per_100g": 1.8,
 			"fat_per_100g": 0.5,
 			"fibra_per_100g": 0.8,
-			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005220"
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/005220",
+			"origine": "aggiunto"
 		}
 	]
 }

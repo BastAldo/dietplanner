@@ -39,9 +39,9 @@ export function openIngredientEditorModal(ingredient = null) {
     for (const field of INGREDIENT_FIELDS) {
       let value = formData.get(field.id);
       if (field.type === 'number') {
-        value = value ? parseFloat(value) : null;
+        value = value !== null && value !== '' ? parseFloat(value) : null;
       }
-      if (field.props && field.props.includes('required') && !value) {
+      if (field.props && field.props.includes('required') && (value === null || value === '' || Number.isNaN(value))) {
         isValid = false;
         showNotification(`Il campo '${UI_TEXT[field.label] || field.label}' è obbligatorio.`, 'error');
         break;
@@ -50,6 +50,11 @@ export function openIngredientEditorModal(ingredient = null) {
     }
 
     if (!isValid) return;
+
+    // Un valore inserito o modificato dall'utente è un suo dato (di solito letto dall'etichetta): vale più delle
+    // tabelle e sostituisce un'eventuale segnalazione precedente.
+    ingredientData.origine = 'etichetta_utente';
+    ingredientData.dato_utente_sostituito = undefined;
 
     if (isEditing) {
       updateIngredient(ingredient.id, ingredientData);

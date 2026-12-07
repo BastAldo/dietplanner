@@ -115,6 +115,25 @@ export function renderProfilePage(state) {
   form.innerHTML = `${formHTML}<div class="form-actions"><button type="submit" class="btn btn-primary">${UI_TEXT.PROFILE_SAVE_BTN}</button></div>`;
 }
 
+// Da dove viene il valore di un ingrediente: etichetta letta dall'utente, oppure un dato dell'utente sostituito
+// (con il valore vecchio e il motivo nel tooltip). I campi arrivano dai pacchetti corretti del progetto dieta.
+function ingredientOriginBadge(ing) {
+  const s = ing.dato_utente_sostituito;
+  if (s) {
+    const titolo = `Il tuo dato (${s.kcal_per_100g} kcal) è stato sostituito: ${s.motivo || ''}`;
+    return `<span class="origin-badge origin-sostituito" title="${escapeHtml(titolo)}">⚠ tuo dato sostituito</span>`;
+  }
+  if (ing.origine === 'etichetta_utente') return `<span class="origin-badge origin-utente" title="${escapeHtml(ing.rif || 'Dalla tua etichetta')}">la tua etichetta</span>`;
+  return '';
+}
+
+function formatIngredientDetails(ing) {
+  const macro = ['prot', 'carb', 'fat'].every(k => typeof ing[`${k}_per_100g`] === 'number')
+    ? ` | P ${ing.prot_per_100g} · C ${ing.carb_per_100g} · G ${ing.fat_per_100g}` : '';
+  const pezzo = ing.g_per_pezzo ? ` | ${ing.g_per_pezzo}g per pezzo` : '';
+  return `${ing.kcal_per_100g ?? '?'} kcal / 100g${macro}${pezzo}`;
+}
+
 export function renderGoalsPage(state) {
     const form = document.getElementById('goals-form');
     document.getElementById('goals-title').textContent = UI_TEXT.GOALS_TITLE;
@@ -354,7 +373,7 @@ export function renderLibraryPage(state) {
   });
 
   if (filteredIngredients.length > 0) {
-    ingredientList.innerHTML = filteredIngredients.map(ing => `<div class="library-item" data-id="${ing.id}"><div class="library-item-info"><span class="library-item-info__name">${ing.nome}</span><span class="library-item-info__details">${ing.kcal_per_100g} kcal / 100g ${ing.g_per_pezzo ? `| ${ing.g_per_pezzo}g per pezzo` : ''}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`).join('');
+    ingredientList.innerHTML = filteredIngredients.map(ing => `<div class="library-item" data-id="${escapeHtml(ing.id)}"><div class="library-item-info"><span class="library-item-info__name">${escapeHtml(ing.nome)} ${ingredientOriginBadge(ing)}</span><span class="library-item-info__details">${formatIngredientDetails(ing)}</span></div><div class="library-item-actions"><button class="btn-edit" title="Modifica">${renderIcon('EDIT', { width: 18, height: 18 })}</button><button class="btn-delete" title="Elimina">${renderIcon('TRASH', { width: 18, height: 18 })}</button></div></div>`).join('');
   } else {
     ingredientList.innerHTML = `<p class="placeholder-text">Nessun ingrediente trovato.</p>`;
   }

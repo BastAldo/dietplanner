@@ -289,6 +289,7 @@ export function addIngredient(ingredientData) {
   log('State', 'Adding new ingredient', { ingredientData });
   state.masterIngredientList.push(ingredientData);
   state.masterIngredientList.sort((a, b) => a.nome.localeCompare(b.nome));
+  refreshMealMacros(); // i pasti e il piano usano i valori degli ingredienti
   saveStateToLocalStorage();
   notify();
 }
@@ -299,6 +300,7 @@ export function updateIngredient(ingredientId, updatedData) {
   if (index > -1) {
     state.masterIngredientList[index] = { ...state.masterIngredientList[index], ...updatedData };
     state.masterIngredientList.sort((a, b) => a.nome.localeCompare(b.nome));
+    refreshMealMacros(); // i pasti e il piano usano i valori degli ingredienti
     saveStateToLocalStorage();
     notify();
   }
@@ -307,6 +309,7 @@ export function updateIngredient(ingredientId, updatedData) {
 export function deleteIngredient(ingredientId) {
   log('State', 'Deleting ingredient', { ingredientId });
   state.masterIngredientList = state.masterIngredientList.filter(ing => ing.id !== ingredientId);
+  refreshMealMacros(); // i pasti e il piano usano i valori degli ingredienti
   saveStateToLocalStorage();
   notify();
 }
