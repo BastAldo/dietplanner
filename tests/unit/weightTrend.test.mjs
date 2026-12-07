@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { averageInWindow, movingAverage, recentTrend, weeksToGoal, weightSeries } from '../../src/core/weightTrend.js';
+import { averageInWindow, daysSinceLastWeighIn, movingAverage, recentTrend, weeksToGoal, weighInReminder, weightSeries } from '../../src/core/weightTrend.js';
 
 const giorno = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 const vicino = (a, b, tol = 0.01) => assert.ok(Math.abs(a - b) <= tol, `${a} invece di ${b}`);
@@ -46,4 +46,12 @@ test('settimane all\'obiettivo', () => {
   assert.equal(weeksToGoal(97, 77, 0.3), null);
   assert.equal(weeksToGoal(97, 77, 0.01), null);
   assert.equal(weeksToGoal(97, null, -0.5), null);
+});
+
+test('promemoria della pesata: oltre 3 giorni, o nessuna pesata', () => {
+  const s = weightSeries([{ date: '2025-10-08', weight: 81.8 }]);
+  assert.equal(daysSinceLastWeighIn(s, new Date(2026, 11, 7, 9).getTime()), 425);
+  assert.match(weighInReminder(s, new Date(2026, 11, 7, 9).getTime()), /425 giorni fa/);
+  assert.equal(weighInReminder(weightSeries([{ date: '2026-12-05', weight: 97 }]), new Date(2026, 11, 7, 9).getTime()), null);
+  assert.match(weighInReminder([], Date.now()), /Nessuna pesata/);
 });

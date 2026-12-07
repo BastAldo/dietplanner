@@ -4,6 +4,7 @@ import { renderIcon } from './icons.js';
 import { formatIngredientsSummary } from '../utils/formatters.js';
 import { dayMeals as getDayMeals, sumMeals, evaluateDay } from '../core/dayTotals.js';
 import { escapeHtml } from '../utils/html.js';
+import { weighInReminder, weightSeries } from '../core/weightTrend.js';
 
 let plannerWeekChart = null;
 
@@ -254,6 +255,7 @@ function renderTodayWidget(state, todayISO) {
         ${dailyMacros.targetHTML}
       </div>
     </div>
+    ${(() => { const r = weighInReminder(weightSeries(state.biometricData || [])); return r ? `<div class="weigh-in-reminder">⚖ ${escapeHtml(r)}</div>` : ''; })()}
     <div class="today-widget-body">
       ${mealsHtml.length > 0 ? mealsHtml : '<p class="placeholder-text">Nessun pasto pianificato per oggi.</p>'}
       ${workoutHtml}

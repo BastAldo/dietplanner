@@ -60,3 +60,19 @@ export function weeksToGoal(attuale, obiettivo, kgPerWeek) {
   if (Math.abs(diff) < 0.05) return 0;
   return Math.sign(diff) === Math.sign(kgPerWeek) ? Math.ceil(diff / kgPerWeek) : null;
 }
+
+/** Giorni dall'ultima pesata (giorni di calendario locali), o null se non ce ne sono. */
+export function daysSinceLastWeighIn(series, oggi = Date.now()) {
+  if (!series.length) return null;
+  const d = new Date(oggi);
+  const inizioOggi = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.max(0, Math.round((inizioOggi - series[series.length - 1].t) / GIORNO));
+}
+
+/** Testo del promemoria se l'ultima pesata è più vecchia di `soglia` giorni (o non ce n'è nessuna), altrimenti null. */
+export function weighInReminder(series, oggi = Date.now(), soglia = 3) {
+  const giorni = daysSinceLastWeighIn(series, oggi);
+  if (giorni === null) return 'Nessuna pesata registrata: pesati domattina, a digiuno, e registra il peso in Biometria.';
+  if (giorni <= soglia) return null;
+  return `Ultima pesata ${giorni} giorni fa: pesati domattina, a digiuno. Senza pesate non si vede se il piano funziona.`;
+}

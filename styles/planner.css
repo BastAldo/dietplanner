@@ -240,3 +240,6 @@
 .target-sotto { color: #e65100; background: #ffe0b2; }
 .target-sopra { color: #b71c1c; background: #ffcdd2; }
 .target-incompleto { color: #4e342e; background: #ffe082; }
+
+/* Promemoria della pesata: senza pesate non si vede se il piano funziona */
+.weigh-in-reminder { margin: 0.5rem 0 0.25rem; padding: 0.5rem 0.75rem; border-radius: 8px; background: #fff3cd; color: #5d4200; font-weight: bold; font-size: 0.9rem; }

@@ -2,7 +2,7 @@ import { getState } from '../core/state.js';
 import { formatDateWithYear } from '../utils/formatters.js';
 import { BIOMETRIC_FIELDS } from '../config/forms.js';
 import { escapeHtml } from '../utils/html.js';
-import { averageInWindow, movingAverage, recentTrend, weeksToGoal, weightSeries } from '../core/weightTrend.js';
+import { averageInWindow, daysSinceLastWeighIn, movingAverage, recentTrend, weeksToGoal, weightSeries } from '../core/weightTrend.js';
 import { dayMeals, sumMeals, localISODate } from '../core/dayTotals.js';
 import { getActiveMealSlots } from './plannerRenderer.js';
 
@@ -147,6 +147,7 @@ function renderSummaryStats(fullData, goalWeight) {
         return;
     }
     const ultimo = series[series.length - 1];
+    const giorniDaUltima = daysSinceLastWeighIn(series);
     const media7 = averageInWindow(series, ultimo.t).media;
     const trend = recentTrend(series);
     const settimane = trend ? weeksToGoal(media7, goalWeight, trend.kgPerWeek) : null;
@@ -155,11 +156,11 @@ function renderSummaryStats(fullData, goalWeight) {
     container.innerHTML = `
         <div class="stat-item">
             <span class="stat-value">${ultimo.kg.toFixed(1)} kg</span>
-            <span class="stat-label">Ultima pesata</span>
+            <span class="stat-label">Ultima pesata, ${giorniDaUltima === 0 ? 'oggi' : giorniDaUltima === 1 ? 'ieri' : `${giorniDaUltima} giorni fa`}</span>
         </div>
         <div class="stat-item">
             <span class="stat-value">${media7.toFixed(1)} kg</span>
-            <span class="stat-label">Media 7 giorni</span>
+            <span class="stat-label">Media dei 7 giorni fino all'ultima pesata</span>
         </div>
         <div class="stat-item">
             <span class="stat-value ${trend && trend.kgPerWeek >= 0 ? 'positive' : 'negative'}">${ritmo}</span>
