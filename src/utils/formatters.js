@@ -111,6 +111,7 @@ export function formatIngredientsSummary(meal) {
     if (num(item.quantita_g)) quantity = `${item.quantita_g}g`;
     else if (num(item.quantita_g_min) && num(item.quantita_g_max)) quantity = `${item.quantita_g_min}-${item.quantita_g_max}g`;
     else if (num(item.quantita_g_min)) quantity = `${item.quantita_g_min}g`;
+    else if (num(item.quantita_g_max)) quantity = `${item.quantita_g_max}g`;
     else if (num(item.quantita_pezzi)) quantity = `${item.quantita_pezzi} pz`;
     return `${name}: ${quantity}`;
   }).join(', ');

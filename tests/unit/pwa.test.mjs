@@ -18,7 +18,9 @@ const leggi = (rel) => readFileSync(join(RADICE, rel), 'utf8');
 // a fine istruzione: un `export const x = 1;` non si unisce all'import della riga dopo.
 function specificatoriRelativi(sorgente) {
   // Via i commenti (un apostrofo in "// l'elemento" fermava la ricerca), tenendo le stringhe.
-  const pulito = sorgente.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (m, q) => (q ? m : ''));
+  // I template literal possono andare a capo; un commento diventa uno spazio (o un a capo) per non fondere i token.
+  const pulito = sorgente.replace(/(['"])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^\\`])*`|\/\*[\s\S]*?\*\/|\/\/.*$/gm,
+    (m, q) => (q || m[0] === '`' ? m : (m.includes('\n') ? '\n' : ' ')));
   // "import '...'" senza from, oppure import/export ... from '...': un export const x = './a.js' non è un import.
   const re = /(?:^|\n)\s*(?:import\s+['"](\.{1,2}\/[^'"]+)['"]|(?:import|export)\b[^'";]*?\bfrom\s*['"](\.{1,2}\/[^'"]+)['"])/g;
   return [...pulito.matchAll(re)].map((m) => m[1] || m[2]);
@@ -28,6 +30,9 @@ function specificatoriRelativi(sorgente) {
 test('specificatoriRelativi: import su più righe con commenti, import senza from, niente falsi import', () => {
   const sorgente = "import {\n  a, // l'elemento\n  b\n} from './uno.js';\nimport './due.js';\nexport const x = './non-modulo.js';\nexport { c } from './tre.js';\n";
   assert.deepEqual(specificatoriRelativi(sorgente), ['./uno.js', './due.js', './tre.js']);
+  // commenti a blocco fra i token e template literal su più righe con /* dentro
+  const difficile = "const t = `riga /* non è un commento\naltra`;\nimport a/* c */from './quattro.js';\n/* uno\ndue */ import { b } from './cinque.js';\n";
+  assert.deepEqual(specificatoriRelativi(difficile), ['./quattro.js', './cinque.js']);
 });
 
 function moduliImportati(entrata) {
