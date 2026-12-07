@@ -1,87 +1,53 @@
-function getIngredientById(id, ingredients) {
-  return ingredients.find(ing => ing.id === id);
-}
+// Calcolo di kcal e macronutrienti (min-max) dei pasti a partire dagli ingredienti per 100 g.
+// Un pasto con un ingrediente inesistente o con una quantità non calcolabile resta calcolato con il resto,
+// ma è segnato `incompleto: true` con gli id in `mancanti`, così l'interfaccia può avvisare invece di mostrare 0.
 
-function calculateIngredientMacrosRange(ingredientItem, ingredientData) {
-  if (!ingredientData) return { min: 0, max: 0, prot: 0, carb: 0, fat: 0 };
+const NUTRIENTI = { calories: 'kcal_per_100g', prot: 'prot_per_100g', carb: 'carb_per_100g', fat: 'fat_per_100g' };
+const isNumero = (v) => typeof v === 'number' && Number.isFinite(v);
 
-  const kcalPerGram = (ingredientData.kcal_per_100g || 0) / 100;
-  const protPerGram = (ingredientData.prot_per_100g || 0) / 100;
-  const carbPerGram = (ingredientData.carb_per_100g || 0) / 100;
-  const fatPerGram = (ingredientData.fat_per_100g || 0) / 100;
-
-  let minGrams = 0, maxGrams = 0;
-
-  if (ingredientItem.quantita_g) {
-    minGrams = maxGrams = ingredientItem.quantita_g;
-  } else if (ingredientItem.quantita_g_min && ingredientItem.quantita_g_max) {
-    minGrams = ingredientItem.quantita_g_min;
-    maxGrams = ingredientItem.quantita_g_max;
-  } else if (ingredientItem.quantita_g_min) {
-    minGrams = maxGrams = ingredientItem.quantita_g_min;
-  } else if (ingredientItem.quantita_pezzi && typeof ingredientData.g_per_pezzo === 'number') {
-    minGrams = maxGrams = ingredientItem.quantita_pezzi * ingredientData.g_per_pezzo;
-  } else {
-    // Se non possiamo determinare i grammi, restituiamo 0 per tutto
-    return { min: 0, max: 0, prot: 0, carb: 0, fat: 0 };
+/** Grammi [min, max] di un ingrediente nel pasto, o null se non si possono determinare. */
+export function gramsRange(item, ingredientData) {
+  if (isNumero(item.quantita_g)) return [item.quantita_g, item.quantita_g];
+  const min = item.quantita_g_min, max = item.quantita_g_max;
+  if (isNumero(min) && isNumero(max)) return [min, max];
+  if (isNumero(min)) return [min, min];
+  if (isNumero(max)) return [max, max];
+  if (isNumero(item.quantita_pezzi) && ingredientData && isNumero(ingredientData.g_per_pezzo)) {
+    const g = item.quantita_pezzi * ingredientData.g_per_pezzo;
+    return [g, g];
   }
-  
-  // Se maxGrams non è stato impostato (es. solo quantita_g_min), uguaglialo a minGrams
-  if (maxGrams === 0) maxGrams = minGrams;
-
-  return {
-    min: kcalPerGram * minGrams,
-    max: kcalPerGram * maxGrams,
-    prot_min: protPerGram * minGrams,
-    prot_max: protPerGram * maxGrams,
-    carb_min: carbPerGram * minGrams,
-    carb_max: carbPerGram * maxGrams,
-    fat_min: fatPerGram * minGrams,
-    fat_max: fatPerGram * maxGrams
-  };
+  return null;
 }
-
 
 export function processMealsWithMacros(meals, ingredients) {
   if (!meals || !ingredients) return [];
+  const perId = new Map(ingredients.map((ing) => [ing.id, ing]));
 
-  return meals.map(meal => {
-    let totalMinCalories = 0;
-    let totalMaxCalories = 0;
-    let totalMinProt = 0;
-    let totalMaxProt = 0;
-    let totalMinCarb = 0;
-    let totalMaxCarb = 0;
-    let totalMinFat = 0;
-    let totalMaxFat = 0;
+  return meals.map((meal) => {
+    const tot = {};
+    for (const k of Object.keys(NUTRIENTI)) tot[k] = [0, 0];
+    const mancanti = [];
 
-    if (meal.ingredienti && Array.isArray(meal.ingredienti)) {
-      meal.ingredienti.forEach(item => {
-        const ingredientData = getIngredientById(item.id, ingredients);
-        if (ingredientData) {
-          const macros = calculateIngredientMacrosRange(item, ingredientData);
-          totalMinCalories += macros.min;
-          totalMaxCalories += macros.max;
-          totalMinProt += macros.prot_min;
-          totalMaxProt += macros.prot_max;
-          totalMinCarb += macros.carb_min;
-          totalMaxCarb += macros.carb_max;
-          totalMinFat += macros.fat_min;
-          totalMaxFat += macros.fat_max;
-        }
-      });
+    for (const item of Array.isArray(meal.ingredienti) ? meal.ingredienti : []) {
+      const data = perId.get(item.id);
+      const grammi = data ? gramsRange(item, data) : null;
+      if (!grammi) {
+        mancanti.push(item.id);
+        continue;
+      }
+      for (const [k, campo] of Object.entries(NUTRIENTI)) {
+        const per100 = isNumero(data[campo]) ? data[campo] : 0;
+        tot[k][0] += (per100 * grammi[0]) / 100;
+        tot[k][1] += (per100 * grammi[1]) / 100;
+      }
+      if (!isNumero(data.kcal_per_100g)) mancanti.push(item.id);
     }
 
-    return {
-      ...meal,
-      calories_min: Math.round(totalMinCalories),
-      calories_max: Math.round(totalMaxCalories),
-      prot_min: Math.round(totalMinProt),
-      prot_max: Math.round(totalMaxProt),
-      carb_min: Math.round(totalMinCarb),
-      carb_max: Math.round(totalMaxCarb),
-      fat_min: Math.round(totalMinFat),
-      fat_max: Math.round(totalMaxFat)
-    };
+    const out = { ...meal, incompleto: mancanti.length > 0, mancanti };
+    for (const [k, [min, max]] of Object.entries(tot)) {
+      out[`${k}_min`] = Math.round(min);
+      out[`${k}_max`] = Math.round(max);
+    }
+    return out;
   });
 }

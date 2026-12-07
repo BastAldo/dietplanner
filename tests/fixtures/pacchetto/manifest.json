@@ -1,0 +1,30 @@
+{
+  "id": "dieta-iperproteica-biohacker-pigro-v1",
+  "title": "Dieta Iperproteica del Biohacker Pigro",
+  "description": "Un protocollo nutrizionale da 1800-1900 kcal finalizzato alla ricomposizione corporea, progettato per la massima efficienza con il minimo sforzo.",
+  "author": "Aldo",
+  "version": "1.0.0",
+  "tags": ["dieta", "iperproteica", "ricomposizione-corporea", "pasti-veloci"],
+  "image": "https://images.unsplash.com/photo-1550927402-6bbb572457aa?ixlib=rb-4.0.3&q=85&fm=jpg&crop=entropy&cs=srgb&w=600",
+  "protocolUrl": "protocol.md",
+  "pastiUrl": "pasti.json",
+  "ingredientiUrl": "ingredienti.json",
+  "eserciziUrl": null,
+  "macroTargets": {
+    "rationale": "Questo protocollo è guidato da un target proteico elevato per massimizzare la sintesi proteica e il mantenimento muscolare. I carboidrati e i grassi sono bilanciati di conseguenza.",
+    "caloric_range": {
+      "min_kcal": 1800,
+      "max_kcal": 1900
+    },
+    "protein_target": {
+      "primary_driver": true,
+      "g_per_kg_bodyweight": 1.9
+    },
+    "macronutrient_distribution_approx": {
+      "description": "Distribuzione calorica approssimativa risultante dal target proteico.",
+      "protein_percent": 35,
+      "carb_percent": 35,
+      "fat_percent": 30
+    }
+  }
+}

@@ -1,0 +1,348 @@
+{
+	"ingredienti": [
+		{
+			"id": "albume_uovo",
+			"nome": "Albume d'Uovo",
+			"kcal_per_100g": 43,
+			"prot_per_100g": 10.7,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 0.0,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/182010"
+		},
+		{
+			"id": "banana",
+			"nome": "Banana",
+			"kcal_per_100g": 76,
+			"g_per_pezzo": 120,
+			"prot_per_100g": 1.2,
+			"carb_per_100g": 17.4,
+			"fat_per_100g": 0.3,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/007510"
+		},
+		{
+			"id": "b_soia_secca",
+			"nome": "Bocconcini di Soia (secca)",
+			"kcal_per_100g": 331,
+			"prot_per_100g": 51.1,
+			"carb_per_100g": 15.4,
+			"fat_per_100g": 3.3,
+			"rif": "USDA FDC 2707451 (TVP secca), ricalcolata alla europea: C disponibili = 32.9 - fibra 17.5, kcal = 4P + 4C + 9G + 2·fibra. Meglio l'etichetta del prodotto usato"
+		},
+		{
+			"id": "fagioli",
+			"nome": "Fagioli (Cannellini, scatola)",
+			"kcal_per_100g": 86,
+			"prot_per_100g": 6.0,
+			"carb_per_100g": 12.5,
+			"fat_per_100g": 0.6,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004210"
+		},
+		{
+			"id": "fette_biscottate",
+			"nome": "Fette Biscottate",
+			"kcal_per_100g": 410,
+			"g_per_pezzo": 10,
+			"fonte": "utente",
+			"prot_per_100g": 11.3,
+			"carb_per_100g": 77.0,
+			"fat_per_100g": 6.0
+		},
+		{
+			"id": "fiocchi_latte",
+			"nome": "Fiocchi di Latte",
+			"kcal_per_100g": 90,
+			"prot_per_100g": 11.0,
+			"carb_per_100g": 2.0,
+			"fat_per_100g": 4.5,
+			"rif": "Valore di etichetta tipico, in tolleranza con le tabelle (VERIFICA.md 26/10/2026)"
+		},
+		{
+			"id": "fiocchi_latte_light",
+			"nome": "Fiocchi di latte light",
+			"kcal_per_100g": 70,
+			"fonte": "utente",
+			"prot_per_100g": 13.5,
+			"carb_per_100g": 1.0,
+			"fat_per_100g": 0.8
+		},
+		{
+			"id": "grana_padano_ins",
+			"nome": "Grana Padano (IN'S)",
+			"kcal_per_100g": 398,
+			"g_per_pezzo": 30,
+			"fonte": "utente",
+			"prot_per_100g": 33.0,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 29.0
+		},
+		{
+			"id": "lupini",
+			"nome": "Lupini (salamoia)",
+			"kcal_per_100g": 119,
+			"prot_per_100g": 16.4,
+			"carb_per_100g": 7.1,
+			"fat_per_100g": 2.4,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004600"
+		},
+		{
+			"id": "mandorle",
+			"nome": "Mandorle",
+			"kcal_per_100g": 628,
+			"prot_per_100g": 22.0,
+			"carb_per_100g": 4.6,
+			"fat_per_100g": 55.3,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008540"
+		},
+		{
+			"id": "noci",
+			"nome": "Noci",
+			"kcal_per_100g": 702,
+			"g_per_pezzo": null,
+			"prot_per_100g": 14.3,
+			"carb_per_100g": 5.1,
+			"fat_per_100g": 68.1,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/008570"
+		},
+		{
+			"id": "olio_evo",
+			"nome": "Olio Extra Vergine di Oliva",
+			"kcal_per_100g": 899,
+			"prot_per_100g": 0.0,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 99.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009210"
+		},
+		{
+			"id": "orata",
+			"nome": "Orata (allevamento)",
+			"kcal_per_100g": 159,
+			"prot_per_100g": 19.7,
+			"carb_per_100g": 1.2,
+			"fat_per_100g": 8.4,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121730"
+		},
+		{
+			"id": "pane",
+			"nome": "Pane",
+			"kcal_per_100g": 268,
+			"prot_per_100g": 8.1,
+			"carb_per_100g": 59.5,
+			"fat_per_100g": 0.5,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000530"
+		},
+		{
+			"id": "parmigiano",
+			"nome": "Parmigiano",
+			"kcal_per_100g": 397,
+			"prot_per_100g": 32.4,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 29.7,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166000"
+		},
+		{
+			"id": "petto_pollo",
+			"nome": "Petto di Pollo (crudo)",
+			"kcal_per_100g": 100,
+			"prot_per_100g": 23.3,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 0.8,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/106500"
+		},
+		{
+			"id": "piadina",
+			"nome": "Wrap per dürüm (Action)",
+			"kcal_per_100g": 307,
+			"fonte": "utente",
+			"prot_per_100g": 9.0,
+			"carb_per_100g": 52.0,
+			"fat_per_100g": 6.1,
+			"rif": "Etichetta Action art. 2527759 'Wrap per dürüm' (6 pz, 600 g)",
+			"g_per_pezzo": 100
+		},
+		{
+			"id": "piselli_scatola",
+			"nome": "Piselli in Scatola",
+			"kcal_per_100g": 78,
+			"prot_per_100g": 5.3,
+			"carb_per_100g": 11.1,
+			"fat_per_100g": 0.6,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/004720"
+		},
+		{
+			"id": "prodotto_ricetta_pollo_vegetale_v4_2",
+			"nome": "Pollo Vegetale v4.2 (1 porzione = 145 g di impasto)",
+			"kcal_per_100g": 251,
+			"fonte": "ricetta",
+			"prot_per_100g": 39.2,
+			"carb_per_100g": 12.7,
+			"fat_per_100g": 4.6,
+			"rif": "Calcolato dalla ricetta BastAldo/bio ricette/00001.md (70 g glutine USDA 168147, 70 g cannellini CREA 004210, 5 g olio CREA 009210). Da confermare con l'etichetta della farina di glutine usata",
+			"g_per_pezzo": 145
+		},
+		{
+			"id": "whey",
+			"nome": "Proteine Whey Isolate",
+			"kcal_per_100g": 379,
+			"prot_per_100g": 85.0,
+			"carb_per_100g": 5.0,
+			"fat_per_100g": 4.0,
+			"rif": "Valore di etichetta tipico per whey isolate, in tolleranza (VERIFICA.md 26/10/2026)"
+		},
+		{
+			"id": "ricotta",
+			"nome": "Ricotta (vaccina)",
+			"kcal_per_100g": 146,
+			"fonte": "utente",
+			"prot_per_100g": 8.8,
+			"carb_per_100g": 3.5,
+			"fat_per_100g": 10.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/166820"
+		},
+		{
+			"id": "ricotta_light",
+			"nome": "Ricotta Light",
+			"kcal_per_100g": 103,
+			"prot_per_100g": 10.0,
+			"carb_per_100g": 5.0,
+			"fat_per_100g": 5.0,
+			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)"
+		},
+		{
+			"id": "riso",
+			"nome": "Riso (bianco, crudo)",
+			"kcal_per_100g": 334,
+			"prot_per_100g": 6.7,
+			"carb_per_100g": 80.4,
+			"fat_per_100g": 0.4,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000100"
+		},
+		{
+			"id": "riso_integrale",
+			"nome": "Riso Integrale (crudo)",
+			"kcal_per_100g": 341,
+			"prot_per_100g": 7.5,
+			"carb_per_100g": 77.4,
+			"fat_per_100g": 1.9,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/000110"
+		},
+		{
+			"id": "riso_nero",
+			"nome": "Riso nero (crudo)",
+			"kcal_per_100g": 360,
+			"fonte": "utente",
+			"prot_per_100g": 9.0,
+			"carb_per_100g": 75.0,
+			"fat_per_100g": 2.5
+		},
+		{
+			"id": "salmone",
+			"nome": "Salmone (affumicato)",
+			"kcal_per_100g": 180,
+			"prot_per_100g": 25.0,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 9.0,
+			"rif": "Salmone affumicato d'allevamento in commercio (~172-180 kcal); le tabelle danno 147 per il selvatico (VERIFICA.md 26/10/2026)"
+		},
+		{
+			"id": "sardine_olio_sgocc",
+			"nome": "Sardine all'Olio (sgocciolate)",
+			"kcal_per_100g": 208,
+			"prot_per_100g": 24.6,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 11.4,
+			"rif": "USDA FDC 175139 (sardine in olio, sgocciolate)"
+		},
+		{
+			"id": "seitan",
+			"nome": "Seitan",
+			"kcal_per_100g": 121,
+			"prot_per_100g": 24.0,
+			"carb_per_100g": 5.0,
+			"fat_per_100g": 1.5,
+			"rif": "Valore di etichetta tipico, in tolleranza (VERIFICA.md 26/10/2026)"
+		},
+		{
+			"id": "sgombro_olio_sgocc",
+			"nome": "Sgombro all'Olio EVO (sgocciolato)",
+			"kcal_per_100g": 214,
+			"fonte": "utente",
+			"prot_per_100g": 25.0,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 17.0
+		},
+		{
+			"id": "tofu",
+			"nome": "Tofu (al naturale)",
+			"kcal_per_100g": 126,
+			"fonte": "utente",
+			"prot_per_100g": 12.0,
+			"carb_per_100g": 2.0,
+			"fat_per_100g": 7.0
+		},
+		{
+			"id": "tonno_olio_sgocc",
+			"nome": "Tonno all'Olio (sgocciolato)",
+			"kcal_per_100g": 192,
+			"prot_per_100g": 25.2,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 10.1,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/123610"
+		},
+		{
+			"id": "uova",
+			"nome": "Uova (intere)",
+			"kcal_per_100g": 128,
+			"g_per_pezzo": 55,
+			"prot_per_100g": 12.4,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 8.7,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/181100 (parte edibile 91%: uovo medio ~55 g sgusciato)"
+		},
+		{
+			"id": "yogurt_greco_0",
+			"nome": "Yogurt Greco 0%",
+			"kcal_per_100g": 51,
+			"prot_per_100g": 9.0,
+			"carb_per_100g": 4.0,
+			"fat_per_100g": 0.0,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/150030"
+		},
+		{
+			"id": "avena_fiocchi",
+			"nome": "Fiocchi di Avena",
+			"kcal_per_100g": 375,
+			"fonte": "standard",
+			"prot_per_100g": 13.5,
+			"carb_per_100g": 60.0,
+			"fat_per_100g": 7.0
+		},
+		{
+			"id": "cioccolato_fondente_90",
+			"nome": "Cioccolato Fondente 90%",
+			"kcal_per_100g": 624,
+			"fonte": "utente",
+			"prot_per_100g": 10.0,
+			"carb_per_100g": 18.0,
+			"fat_per_100g": 55.0
+		},
+		{
+			"id": "burro_arachidi_100",
+			"nome": "Burro d'Arachidi 100%",
+			"kcal_per_100g": 625,
+			"fonte": "standard",
+			"prot_per_100g": 24.9,
+			"carb_per_100g": 8.0,
+			"fat_per_100g": 53.7,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/009010"
+		},
+		{
+			"id": "pesce_bianco",
+			"nome": "Pesce bianco (merluzzo o nasello, crudo)",
+			"kcal_per_100g": 71,
+			"prot_per_100g": 17.0,
+			"carb_per_100g": 0.0,
+			"fat_per_100g": 0.3,
+			"rif": "CREA alimentinutrizione.it/tabelle-nutrizionali/121410"
+		}
+	]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "dietplanner",
+  "private": true,
+  "type": "module",
+  "description": "HealtyPro: PWA per piani alimentari, biometria e allenamenti",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs",
+    "smoke": "node tests/smoke.mjs",
+    "serve": "node tests/server.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}
