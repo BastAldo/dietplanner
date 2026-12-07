@@ -36,7 +36,7 @@ assert.equal(typeof globalThis.Chart, 'undefined');
 const S = await import('../../src/core/state.js');
 const { debriefingCardHtml, formatExerciseDetails, renderGoalsPage } = await import('../../src/ui/pageRenderers.js');
 const { renderCharts } = await import('../../src/ui/charts.js');
-const { applyQuantityInput, openMealEditorModal } = await import('../../src/ui/modals/mealEditorModal.js');
+const { applyQuantityInput, openMealEditorModal, mealDataForSave } = await import('../../src/ui/modals/mealEditorModal.js');
 const { goalsFromForm } = await import('../../src/ui/interactions/goalsInteractions.js');
 const { buildBackup, validateBackupData } = await import('../../src/ui/interactions/profileInteractions.js');
 
@@ -182,4 +182,24 @@ test('backup: il file deve avere oggetti e liste veri', () => {
 test('backup: un backup scritto da buildBackup è valido', () => {
   S.setAppState(vuoto);
   assert.equal(validateBackupData(JSON.parse(JSON.stringify(buildBackup(S.getState())))), null);
+});
+
+// ---------- giro 3 (revisione finale) ----------
+
+test('giro 3: un pasto in formato vecchio salvato senza ingredienti nuovi tiene ingredienti testuali e kcal', () => {
+  const bozza = { id: 'v', nomePasto: 'Vecchio rinominato', tipoPasto: ['Cena'], ingredienti: [] };
+  assert.equal('ingredienti' in mealDataForSave(bozza, true), false);
+  assert.deepEqual(mealDataForSave(bozza, false).ingredienti, []); // pasto normale: la lista vuota resta
+  const conNuovi = { ...bozza, ingredienti: [{ id: 'riso', quantita_g: 80 }] };
+  assert.equal(mealDataForSave(conNuovi, true).ingredienti.length, 1); // se l'utente aggiunge ingredienti, valgono quelli
+});
+
+test('giro 3: backup con contentHubUrl non testuale rifiutato prima della conferma', () => {
+  assert.match(validateBackupData({ weeklyPlan: {}, contentHubUrl: 42 }) ?? '', /contentHubUrl/);
+  assert.equal(validateBackupData({ weeklyPlan: {}, contentHubUrl: 'https://esempio.it/hub/' }), null);
+});
+
+test('giro 3: serie previste come nel trainer anche con Infinity', () => {
+  assert.match(debriefingCardHtml({ name: 'E', defaultSets: Infinity, setsCompleted: 1, setsData: [] }), /debriefing-card completed/);
+  assert.match(debriefingCardHtml({ name: 'F', defaultSets: 'Infinity', setsCompleted: 1, setsData: [] }), /debriefing-card completed/);
 });

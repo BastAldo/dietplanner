@@ -17,8 +17,18 @@ const leggi = (rel) => readFileSync(join(RADICE, rel), 'utf8');
 // Percorsi relativi di import/export (anche su più righe: `import {\n a,\n b\n} from '...'`). Il `;` ferma la ricerca
 // a fine istruzione: un `export const x = 1;` non si unisce all'import della riga dopo.
 function specificatoriRelativi(sorgente) {
-  return [...sorgente.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'";]*?(?:from\s*)?['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => m[1]);
+  // Via i commenti (un apostrofo in "// l'elemento" fermava la ricerca), tenendo le stringhe.
+  const pulito = sorgente.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (m, q) => (q ? m : ''));
+  // "import '...'" senza from, oppure import/export ... from '...': un export const x = './a.js' non è un import.
+  const re = /(?:^|\n)\s*(?:import\s+['"](\.{1,2}\/[^'"]+)['"]|(?:import|export)\b[^'";]*?\bfrom\s*['"](\.{1,2}\/[^'"]+)['"])/g;
+  return [...pulito.matchAll(re)].map((m) => m[1] || m[2]);
 }
+
+// Test del rilevatore stesso (giro 3): commenti con apostrofi e export che non sono import.
+test('specificatoriRelativi: import su più righe con commenti, import senza from, niente falsi import', () => {
+  const sorgente = "import {\n  a, // l'elemento\n  b\n} from './uno.js';\nimport './due.js';\nexport const x = './non-modulo.js';\nexport { c } from './tre.js';\n";
+  assert.deepEqual(specificatoriRelativi(sorgente), ['./uno.js', './due.js', './tre.js']);
+});
 
 function moduliImportati(entrata) {
   const visti = new Set();

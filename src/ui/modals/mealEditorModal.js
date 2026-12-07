@@ -9,6 +9,7 @@ import { escapeHtml } from '../../utils/html.js';
 
 let tempIngredients = [];
 let isEditingMode = false;
+let legacyIngredients = false; // il pasto aperto ha gli ingredienti in formato vecchio (testo o assenti)
 
 const isNumero = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -16,6 +17,18 @@ const isNumero = (v) => typeof v === 'number' && Number.isFinite(v);
  * Primo problema che impedisce di salvare un pasto, come messaggio in italiano; null se è salvabile.
  * Un pasto senza tipo non compare in nessuno slot del planner; un ingrediente senza quantità conta 0 kcal.
  */
+/**
+ * Dati da salvare. Un pasto in formato vecchio (ingredienti come testo, kcal scritte a mano) salvato senza aggiungere
+ * ingredienti strutturati tiene il suo campo ingredienti: salvare [] lo farebbe ricalcolare a 0 kcal.
+ */
+export function mealDataForSave(draft, wasLegacy) {
+  if (wasLegacy && Array.isArray(draft.ingredienti) && draft.ingredienti.length === 0) {
+    const { ingredienti, ...resto } = draft;
+    return resto;
+  }
+  return draft;
+}
+
 export function validateMealDraft(meal, ingredientList = []) {
   if (!meal.id || !meal.nomePasto) return 'ID e Nome Pasto sono obbligatori.';
   if (!meal.tipoPasto || meal.tipoPasto.length === 0) {
@@ -188,7 +201,7 @@ function handleFormSubmit(e) {
   }
 
   if (isEditingMode) {
-    updateMeal(form.elements['id'].value, mealData);
+    updateMeal(form.elements['id'].value, mealDataForSave(mealData, legacyIngredients));
     showNotification(UI_TEXT.MEAL_UPDATE_SUCCESS, 'success');
   } else {
     if (getState().masterMealList.some(m => m.id === mealData.id)) {
@@ -208,6 +221,7 @@ export function openMealEditorModal(meal = null) {
   log('Modals', isEditingMode ? 'Opening meal editor (edit)' : 'Opening meal editor (new)', { meal });
 
   // Pasti in formato vecchio hanno gli ingredienti come testo: l'editor parte vuoto invece di andare in errore su .map.
+  legacyIngredients = isEditingMode && !Array.isArray(meal.ingredienti);
   tempIngredients = isEditingMode && Array.isArray(meal.ingredienti) ? JSON.parse(JSON.stringify(meal.ingredienti)) : [];
 
   const modal = document.getElementById('meal-editor-modal');

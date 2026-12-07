@@ -107,10 +107,11 @@ export function formatIngredientsSummary(meal) {
     const ingredientData = state.masterIngredientList.find(ing => ing.id === item.id);
     const name = ingredientData ? ingredientData.nome : item.id;
     let quantity = '';
-    if (item.quantita_g) quantity = `${item.quantita_g}g`;
-    else if (item.quantita_g_min && item.quantita_g_max) quantity = `${item.quantita_g_min}-${item.quantita_g_max}g`;
-    else if (item.quantita_g_min) quantity = `${item.quantita_g_min}g`;
-    else if (item.quantita_pezzi) quantity = `${item.quantita_pezzi} pz`;
+    const num = (v) => typeof v === 'number' && Number.isFinite(v); // 0 è una quantità valida
+    if (num(item.quantita_g)) quantity = `${item.quantita_g}g`;
+    else if (num(item.quantita_g_min) && num(item.quantita_g_max)) quantity = `${item.quantita_g_min}-${item.quantita_g_max}g`;
+    else if (num(item.quantita_g_min)) quantity = `${item.quantita_g_min}g`;
+    else if (num(item.quantita_pezzi)) quantity = `${item.quantita_pezzi} pz`;
     return `${name}: ${quantity}`;
   }).join(', ');
 

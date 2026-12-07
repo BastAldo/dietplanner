@@ -45,6 +45,7 @@ export function validateBackupData(data) {
   for (const campo of BACKUP_LISTS) {
     if (!manca(data[campo]) && !Array.isArray(data[campo])) return `${campo} non è una lista.`;
   }
+  if (!manca(data.contentHubUrl) && typeof data.contentHubUrl !== 'string') return 'contentHubUrl non è un testo.';
   return null;
 }
 

@@ -8,7 +8,7 @@ import { fetchAndMergePackage } from '../api/configService.js';
 import { log } from '../utils/logger.js';
 import { escapeHtml } from '../utils/html.js';
 import { getState, setUiState } from '../core/state.js';
-import { getExecutionMode } from '../core/trainer/queueBuilder.js';
+import { getExecutionMode, getTotalSets } from '../core/trainer/queueBuilder.js';
 import { openPackagePreviewModal } from './modals.js';
 import { ALL_MEAL_TYPES } from '../utils/constants.js';
 
@@ -233,7 +233,7 @@ function getSetDetails(setData) {
 // (defaultSets può mancare o essere un testo): il valore grezzo non finisce in innerHTML e senza serie scritte una
 // serie fatta vale "Completato" invece di "Incompleto".
 export function debriefingCardHtml(exercise) {
-  const totalSets = Math.max(1, Math.floor(Number(exercise.defaultSets)) || 1);
+  const totalSets = getTotalSets(exercise);
   const isCompleted = exercise.setsCompleted === totalSets;
   const setsData = Array.isArray(exercise.setsData) ? exercise.setsData : [];
   return `
